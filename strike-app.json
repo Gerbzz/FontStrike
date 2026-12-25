@@ -1,0 +1,28 @@
+{
+  "id": "fontstrike",
+  "name": "FontStrike",
+  "repo": "Gerbzz/FontStrike",
+  "category": "Typography & Font Design",
+  "lane": "bucket_b",
+  "upstream": "storytold/vectorcraft (vendored crates/geom/src/path.rs)",
+  "upstream_commit": "231a97dd51a8dc39f62449ee81bc490f7ba9fe5c",
+  "version": "0.1.0",
+  "stack": "rust-eframe-egui",
+  "binary_name": "FontStrike.exe",
+  "cli_binary_name": "fontstrike-cli.exe",
+  "cargo_gui_bin": "fontstrike-desktop",
+  "cargo_cli_bin": "fontstrike",
+  "cargo_features": [
+    "desktop"
+  ],
+  "portable_zip_pattern": "FontStrike-windows-x64.zip",
+  "appdata_dir": "%APPDATA%\\FontStrike",
+  "ui_theme": "pwds-dark-studio",
+  "release_workflow": ".github/workflows/release-windows.yml",
+  "publisher": "PWDS",
+  "bundle_id": "com.pwds.fontstrike",
+  "msrv": "1.96",
+  "file_associations": [
+    ".ufo"
+  ]
+}

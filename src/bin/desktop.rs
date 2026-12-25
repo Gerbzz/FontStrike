@@ -1,6 +1,8 @@
 //! FontStrike desktop editor (egui). All document logic lives in the
 //! `fontstrike` library; this file is presentation and input handling.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use eframe::egui::{
     self, Align, Align2, Color32, FontFamily, FontId, Key, KeyboardShortcut, Modifiers, Pos2, Rect,
     RichText, Rounding, Sense, Stroke, TextStyle, TextureHandle, TextureOptions, pos2, vec2,
