@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/branding/FontStrike.png" alt="FontStrike woodpecker logo" width="128" height="128">
+  <img src="assets/branding/FontStrike.png" alt="FontStrike v2 instant-recognition logo" width="128" height="128">
 </p>
 
 <h1 align="center">FontStrike</h1>

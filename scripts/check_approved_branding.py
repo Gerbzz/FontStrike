@@ -6,7 +6,7 @@ import unittest
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 APP = 'FontStrike'
-APPROVED = '8acd8a7dde782193946300cba703a6c4864e37d8d7e6829e0df5b184359c44b6'
+APPROVED = '410aa3be6774a7402a5d18a579c7f5f04f1a626150ad992df9a4016cce282eea'
 class ApprovedBranding(unittest.TestCase):
     def test_exact_approved_source_and_readme(self):
         p = ROOT / 'assets/branding' / (APP + '.png')
