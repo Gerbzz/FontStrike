@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="154" viewBox="0 0 960 154" role="img" aria-labelledby="title desc">
+  <title id="title">Three pillars of FontStrike</title>
+  <desc id="desc">Edit UFO outlines, space and kern glyphs, and export verified TrueType fonts.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".35">
+      <stop stop-color="#15121f"/>
+      <stop offset=".55" stop-color="#10131e"/>
+      <stop offset="1" stop-color="#0f121e"/>
+    </linearGradient>
+    <radialGradient id="violet">
+      <stop stop-color="#9333EA" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#9333EA" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="slateBlue">
+      <stop stop-color="#60A5FA" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#60A5FA" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="edge"><rect x="1" y="1" width="958" height="152" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <path fill="url(#base)" d="M0 0h960v154H0z"/>
+    <ellipse fill="url(#violet)" cx="156" cy="44" rx="184" ry="110"/>
+    <ellipse fill="url(#slateBlue)" cx="484" cy="40" rx="180" ry="118"/>
+    <ellipse fill="url(#violet)" cx="804" cy="44" rx="164" ry="110"/>
+    <path fill="none" stroke="#fff" stroke-opacity=".17" d="M320 39v76m320-76v76"/>
+    <g fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Pillar 1: Bezier glyph curve with smooth handles -->
+      <g stroke="#C084FC">
+        <path d="M126 76 C126 42 194 42 194 76"/>
+        <path d="M134 38h52" stroke-width="2.4" stroke-opacity=".85"/>
+        <circle cx="131" cy="38" r="4.5" fill="#15121f"/>
+        <circle cx="189" cy="38" r="4.5" fill="#15121f"/>
+        <rect x="154" y="32" width="12" height="12" rx="2" fill="#C084FC"/>
+        <circle cx="126" cy="76" r="4" fill="#C084FC"/>
+        <circle cx="194" cy="76" r="4" fill="#C084FC"/>
+      </g>
+      <!-- Pillar 2: Metrics, side bearings, and pair kerning -->
+      <g stroke="#93C5FD">
+        <path d="M446 28v52m68-52v52" stroke-opacity=".55" stroke-width="2.6"/>
+        <path d="M457 74l13-38 13 38m-20-12h14"/>
+        <path d="M487 36l11 38 11-38"/>
+        <path d="M466 83h28m-24-4-4 4 4 4m20-8 4 4-4 4" stroke-width="2.4"/>
+      </g>
+      <!-- Pillar 3: Verified TrueType export -->
+      <g stroke="#C084FC">
+        <rect x="771" y="28" width="58" height="52" rx="10"/>
+        <path d="M773 42h54" stroke-opacity=".6"/>
+        <path d="M787 60l9 9 18-18"/>
+      </g>
+    </g>
+    <g text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="600" fill="#f8f5ff">
+      <text x="160" y="124">Edit UFO</text>
+      <text x="480" y="124">Kern &amp; Space</text>
+      <text x="800" y="124">Verify TTF</text>
+    </g>
+  </g>
+  <rect x="1" y="1" width="958" height="152" rx="22" stroke="#47425c" stroke-width="2" fill="none"/>
+</svg>

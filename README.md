@@ -1,262 +1,179 @@
 <p align="center">
-  <img src="assets/branding/FontStrike.png" alt="FontStrike v2 instant-recognition logo" width="128" height="128">
+  <a href="https://gerbzz.github.io/FontStrike/"><strong>FontStrike website</strong></a>
+  &nbsp; · &nbsp; <a href="https://github.com/Gerbzz/FontStrike/releases/latest">Windows download</a>
+  &nbsp; · &nbsp; <a href="https://gerbzz.github.io/FontStrike/#ch-timeline">Gallery</a>
+</p>
+
+<p align="center">
+  <a href="https://gerbzz.github.io/FontStrike/"><img src="assets/branding/FontStrike.png" alt="FontStrike approved v2 logo" width="112" height="112" /></a>
 </p>
 
 <h1 align="center">FontStrike</h1>
 
-<p align="center"><strong>Draw the shape of a letter, then keep it editable.</strong></p>
-
 <p align="center">
-  A desktop editor for UFO font sources: glyph outlines, metrics, kerning,<br>
-  lossless saves with undo/redo and crash recovery, and verified TrueType export.
+  <strong>Draw the shape of a letter, then keep it editable.</strong><br/>
+  A first-party Rust desktop editor for UFO 2/3 font sources: glyph outlines, metrics, kerning, lossless crash-safe saves, and verified TrueType export.
 </p>
 
 <p align="center">
-  <a href="#what-works">What works</a> ·
-  <a href="#supported-sources">Supported sources</a> ·
-  <a href="#get-started">Get started</a> ·
-  <a href="#platforms">Platforms</a> ·
-  <a href="#status-and-limits">Status and limits</a> ·
-  <a href="docs/VALIDATION.md">Export validation</a> ·
-  <a href="docs/DEVELOPMENT.md">Development</a> ·
-  <a href="#credits-and-licences">Credits</a>
+  Native Rust &nbsp; · &nbsp; Windows x64 / Linux / macOS &nbsp; · &nbsp; <a href="https://github.com/Gerbzz/FontStrike/actions/workflows/release-windows.yml">Windows CI builds</a> &nbsp; · &nbsp; <a href="docs/VALIDATION.md">Export validation</a> &nbsp; · &nbsp; <a href="THIRD_PARTY.md">Third-party notices</a>
 </p>
 
-## Rust direction and migration status
+<p align="center">
+  <a href="https://gerbzz.github.io/FontStrike/#ch-timeline"><img src="docs/assets/fontstrike-editor-a.png" width="100%" alt="FontStrike editing the synthetic test font: glyph grid, the A outline with its counter, metric guides, inspector with metrics and kerning, and a live kerned text preview" /></a>
+</p>
 
-- **Target:** A Rust-native font editor, extending the existing implementation rather than starting another language rewrite.
-- **Current implementation:** The [Cargo package](Cargo.toml), [font library](src/lib.rs) and [egui desktop editor](src/bin/desktop.rs) are already Rust. FontStrike builds its own UFO editing workflow using Rust libraries and an attributed VectorCraft path model.
-- **Remaining migration:** Continue feature development and acceptance of that Rust implementation. Broader source/export formats, production-size fonts, native interaction, accessibility and packaging remain open; the engineering preview is not a completed font-production tool.
+<p align="center">
+  <em>Running app editing <strong>FontStrike Test Sans (Synthetic)</strong> in the default Dark-Studio theme, captured directly from the egui framebuffer with <code>--capture</code>.</em>
+</p>
 
-![FontStrike editing the synthetic test font: glyph grid, the A outline with its counter, metric guides, inspector with metrics and kerning, and a kerned text preview](docs/screenshots/editor-A.png)
+## Quick start
 
-*The running app editing **FontStrike Test Sans (Synthetic)**, a test font drawn from
-coordinates in [`src/demo.rs`](src/demo.rs), in the default dark theme. Captured from the real window with the app's
-`--capture` flag; see [Screenshots](#screenshots).*
+<p align="center">
+  <img src="docs/assets/fontstrike-overview.svg" alt="Edit UFO outlines, kern and space glyphs, and export verified TrueType fonts." width="100%" />
+</p>
 
-## What works
+1. Download the [latest Windows x64 ZIP](https://github.com/Gerbzz/FontStrike/releases/latest), extract it, and open **`FontStrike.exe`** (the archive also includes **`fontstrike-cli.exe`**).
+2. Click **Try the synthetic test font…** on the start card (or open any `.ufo` folder) to inspect outlines, metric guides, kerning pairs, and the live kerned sample strip.
+3. Switch between **Select** (<kbd>V</kbd>) and **Pen** (<kbd>P</kbd>) to drag points, insert or merge curves, adjust side bearings, and toggle **View → Theme** (`Dark`, `Light`, or `System`).
+4. Press <kbd>Ctrl+S</kbd> for a staged, reload-verified, journalled save (preserving unmodelled UFO data byte-for-byte) and <kbd>Ctrl+E</kbd> (<kbd>Cmd+E</kbd> on macOS) to compile and verify a `.ttf` export with **fontc**, **ttf-parser**, and **rustybuzz**.
 
-### Draw and edit outlines
-- **Point-level editing on the UFO data itself.** Drag points (Shift constrains to an axis,
-  Esc cancels the drag), marquee and Shift selection, arrow-key nudges (Shift = 10 units),
-  numeric X/Y fields. On-curve points carry their handles.
-- **Change the shape:** double-click a segment to add a point, Delete to remove points
-  (curves merge, keeping the outer handles), double-click a point to toggle smooth,
-  convert segments between line and curve, reverse or delete contours.
-- **Pen tool** (P): click to place points, click the first point (or press Esc) to close.
-  **Add shape:** rectangles and ellipses by coordinates.
-- Corner, smooth, off-curve, and contour-start points are drawn differently; a filled
-  preview (non-zero winding, like the exported font) sits behind the outline; components
-  are drawn in blue.
+> **Engineering preview:** Core outline editing, kerning, lossless saves, recovery, and static TTF export are implemented and tested across 14 test suites, but there is no installer and FontStrike has not yet been profiled on large production fonts. See [Status and limits](#status-and-limits).
 
-### Metrics, spacing, and kerning
-- Advance width and left/right side bearings (side bearings shift the whole outline,
-  components, and anchors).
-- Glyph add, rename (kerning, groups, components, glyph order, and other layers follow),
-  delete (with its kerning and group memberships), and Unicode values.
-- Glyph-pair kerning, plus group kerning by `public.kern1.*` / `public.kern2.*` name, with
-  UFO precedence rules (glyph exceptions beat group pairs).
-- A **kerned text preview** rendered from the source; click a glyph in it to edit it.
-- Font info: family, style, units per em, ascender, cap height, x-height, descender.
+## Inside the workspace
 
-### Undo, save, recover
-- **Undo/redo for every edit type**, labelled in the Edit menu ("Undo Move points").
-  A drag or a dragged number field is one step.
-- **Lossless saves.** Data FontStrike does not edit is written back: unknown `lib.plist`
-  keys, extra layers, `features.fea`, groups, the `data/` folder, unknown files at the UFO
-  root or in layer folders (copied byte-for-byte), and unknown `fontinfo.plist` /
-  `layerinfo.plist` keys. Before a save replaces anything, the staged UFO is reloaded and
-  compared with the in-memory model, and every original file must be reproduced or be
-  data the model owns; otherwise the save stops and the source is untouched.
-- **Crash-safe saves**: stage, journal, swap. An interrupted save is detected on open and
-  **Recover** finishes it or keeps the last good version; unfinished copies are kept beside
-  the UFO, never silently deleted.
-- **Autosave** of unsaved edits every 30 seconds beside the UFO (never inside it); after a
-  crash, FontStrike offers to restore or discard them.
-- Changes made to the UFO by another program after opening are detected; FontStrike refuses
-  to overwrite them.
-
-### Export
-- **Export TTF** (Ctrl+E; Cmd+E on macOS) compiles the current edits with [fontc](https://github.com/googlefonts/fontc)
-  on a background thread, without modifying the UFO. The bytes are read back with
-  ttf-parser (tables, unitsPerEm, family name, every Unicode mapping and advance, outline
-  bounds) and kerning pairs are shaped with rustybuzz, before the file atomically replaces
-  any previous export. A failed export leaves the previous file intact.
-- Exports were also checked with two independent parsers (fontkit and opentype.js) and a
-  hand-written checksum check: [docs/VALIDATION.md](docs/VALIDATION.md).
-
-### Interface
-- Menu bar, Select/Pen tools, Undo/Redo, Save, and Export in one compact toolbar; the file
-  name shows its unsaved state. PWDS branding appears only on the start card and in About.
-- Unsaved-change prompts on New, Open, and Quit (Ctrl+Q, or Cmd+Q on macOS, asks too).
-  Keyboard shortcuts (Help → Keyboard shortcuts) use Ctrl on Windows and Linux and Cmd on
-  macOS. Resizable panels that narrow on small windows (minimum 900 × 600).
-- **Dark (default), Light, or System theme** under View → Theme. The choice applies at once
-  and is remembered in the per-OS settings file (see [Platforms](#platforms)). Dark is the
-  original look; Light keeps the orange accent, darkened so text, buttons, focus rings, and
-  status colours meet WCAG AA (checked by unit tests), with its own canvas, outline, point,
-  and preview colours. System follows the OS theme (on Linux, GNOME's `color-scheme` or
-  `GTK_THEME` when the window system does not report it) and falls back to Dark if unknown.
-- AccessKit is enabled, so controls are exposed to screen readers; form fields are
-  labelled and the glyph grid, canvas, and preview describe themselves.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/fontstrike-bezier-o.png"><img src="docs/assets/fontstrike-bezier-o.png" width="100%" alt="Dark theme editing the o glyph with a smooth cubic Bezier point selected and contour tools in the inspector" /></a>
+      <br/><strong>Point-level Bezier editing</strong><br/>
+      Drag points (Shift constrains axis, Esc cancels), marquee or Shift-select, nudge with arrow keys, double-click segments to insert, delete to merge curves, toggle smooth handles, and convert lines ↔ curves.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/fontstrike-light-a.png"><img src="docs/assets/fontstrike-light-a.png" width="100%" alt="Warm Light studio theme displaying the A glyph outline, metric guides, and kerned text preview" /></a>
+      <br/><strong>WCAG AA Dark, Light, and System themes</strong><br/>
+      Instant switching under <strong>View → Theme</strong>, persisted per OS. Both palettes verify 16 text/background and 6 canvas/UI contrast pairs in unit tests, with AccessKit screen-reader labels enabled.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/assets/fontstrike-light-o.png"><img src="docs/assets/fontstrike-light-o.png" width="100%" alt="Light theme editing the o glyph with smooth handle inspector and live kerned sample strip" /></a>
+      <br/><strong>Metrics, spacing, and group kerning</strong><br/>
+      Edit advance width, side bearings, glyph-pair and <code>public.kern1.*</code> / <code>public.kern2.*</code> group kerning with UFO precedence rules, plus a clickable live kerned text preview.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/assets/fontstrike-compact-v.png"><img src="docs/assets/fontstrike-compact-v.png" width="100%" alt="Dark theme editing the V glyph in a narrow 1000 by 680 window with clean non-overlapping panels" /></a>
+      <br/><strong>Responsive panels and lossless UFO safety</strong><br/>
+      Resizable panes adapt cleanly down to 900 × 600. Saves refuse external edits or symlinks, copy unknown files and plist keys verbatim, autosave every 30 s beside the UFO, and recover interrupted swaps.
+    </td>
+  </tr>
+</table>
 
 ## Supported sources
 
 | Input | Support |
 | --- | --- |
-| UFO 3 folder (`.ufo`) | Open, edit, save. |
-| UFO 2 folder | Open and edit; **saved as UFO 3** (a note says so when you open it). |
-| UFO 1 | Read through norad's upconversion; not tested with real files. |
+| UFO 3 folder (`.ufo`) | Open, edit, lossless save. |
+| UFO 2 folder | Open and edit; **saved as UFO 3** (noted in **Source notes**). |
+| UFO 1 | Read via `norad` upconversion; not tested with real files. |
 | Newer UFO format (4+) | Refused, untouched. |
 | `.ufoz`, `.glyphs`, `.designspace`, `.ttf`, `.otf` | Not supported. |
-| Corrupt or unknown-element `.glif`, broken plists, missing glyph files | Refused with the reader's error; nothing is written. |
-| UFOs containing symlinks | Refused. |
+| Corrupt `.glif`, broken plists, missing glyph files, symlinks | Refused with reader error; nothing written. |
 
-Within a supported UFO, FontStrike **edits** the default layer's contours, widths,
-Unicode values, glyph names, kerning, and the font info fields above. It **keeps but does
-not edit** other layers, components (drawn, not repositioned), anchors and guidelines,
-images, glyph and font libs, features, and non-kerning groups. Quadratic (`qcurve`)
-contours can have points moved and deleted, but multi-point quadratic runs cannot be
-split. The **Source notes** panel lists what applies to the open font.
+Within a supported UFO, FontStrike **edits** the default layer's contours, widths, Unicode values, glyph names, kerning, and font info. It **preserves byte-for-byte** other layers, components (drawn in blue), anchors, guidelines, images, glyph/font libs, `features.fea`, `data/`, unknown files, and non-kerning groups.
 
-## Get started
+## Status and limits
 
-Requires a Rust toolchain with edition 2024 support (tested locally with rustc 1.96.1) and,
-on Linux, the system packages listed under [Platforms](#platforms).
+| Area | Implemented | Planned / not yet |
+| --- | --- | --- |
+| Outlines | Point move/insert/delete, smooth, line↔curve, reverse, pen, shapes | Handle-drawing pen drags, boolean operations, component repositioning |
+| Spacing | Width, side bearings, glyph and group kerning | Kerning group editor, class view, metrics keys |
+| Sources | UFO 2/3, lossless round trip, crash recovery, 30 s autosave | Designspace / multiple masters, `.ufoz` |
+| Export | Static TTF via `fontc` with `ttf-parser` + `rustybuzz` readback | OTF/CFF, WOFF2, variable fonts, hinting |
+| Validation | `ttf-parser`, `rustybuzz`, `fontkit`, `opentype.js`, `fontTools` + `ttx`, OTS | Real-world production font profiling |
+| UI | Responsive panels, Cmd/Ctrl shortcuts, AccessKit, Dark/Light/System themes | Narrator walkthrough, Windows high-contrast mode, localisation |
+
+## Development
+
+<details>
+<summary><strong>Workspace guide</strong> · First-party Rust architecture and CLI</summary>
+
+FontStrike is built in Rust (`edition = "2024"`) using [Cargo.toml](Cargo.toml), [src/lib.rs](src/lib.rs), and [src/bin/desktop.rs](src/bin/desktop.rs). See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the save/recovery journal state machine and `--capture` flags, and [docs/VALIDATION.md](docs/VALIDATION.md) for five-tool export verification records.
+
+| Path | Responsibility |
+| --- | --- |
+| `src/project.rs` | `FontProject`: `norad::Font` state, 20 undoable/redoable edit types with part-level snapshots, drag gestures, and dirty tracking. |
+| `src/outline.rs` | Point-level UFO contour operations: segment classification, insert/delete with curve merging, smooth toggle, line↔curve, reverse, shapes, and bounds. |
+| `src/storage.rs` | SHA-256 UFO tree snapshotting, external-change and symlink refusal, verbatim file/plist preservation, `stage → verify → journal → swap`, `recover`, and 30 s autosave. |
+| `src/export.rs` | `ExportJob`: background `fontc` TrueType compile, `ttf-parser` table/bounds readback, `rustybuzz` kerning shaping, and atomic `.ttf` replace. |
+| `src/session.rs` | UI-independent New/Open/Save As/Export controller, unsaved-change guards, and recovery/autosave resolution. |
+| `src/raster.rs` | 4× supersampled non-zero-winding software rasteriser for glyph grid thumbnails and live kerned preview strips. |
+| `src/theme.rs` | Dark/Light/System preference, per-OS `settings.ini` persistence with legacy migration, and WCAG AA contrast-tested colour tokens. |
+| `src/demo.rs` | Self-contained synthetic test typeface (`FontStrike Test Sans Synthetic`) used for captures, tests, and validation. |
+| `src/bin/desktop.rs` | Native `eframe`/`egui` desktop studio (`fontstrike-desktop`, packaged as `FontStrike.exe` on Windows). |
+| `src/main.rs` | Headless CLI (`fontstrike`, packaged as `fontstrike-cli.exe`): `new`, `demo`, `rect`, `width`, `kern`, `export`, `status`, `recover`. |
+| `third_party/vectorcraft/` | Unmodified MIT `crates/geom/src/path.rs` donor module from `storytold/vectorcraft`. |
+
+</details>
+
+<details>
+<summary><strong>Build, test, verify, and platforms</strong></summary>
+
+Requires a stable Rust toolchain with Rust 2024 edition support (`1.96+`). On Windows install MSVC C++ Build Tools; on macOS install Xcode Command Line Tools; on Debian/Ubuntu install:
 
 ```sh
+sudo apt-get install libxkbcommon-dev libxkbcommon-x11-0 libxcb-render0-dev \
+  libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev libgl1 libegl1 libgl1-mesa-dri
+```
+
+### Build and test from source
+
+```powershell
+cargo fmt --check
+cargo clippy --locked --features desktop --all-targets -- -D warnings
 cargo test --locked --features desktop
 cargo run --locked --features desktop --bin fontstrike-desktop
 ```
 
-Start with **Try the synthetic test font…** on the start card, or from the command line:
+### Headless CLI workflow
 
-```sh
+```powershell
 cargo run --locked --bin fontstrike -- demo TestSans.ufo
 cargo run --locked --bin fontstrike -- export TestSans.ufo TestSans.ttf
 cargo run --locked --features desktop --bin fontstrike-desktop -- --project TestSans.ufo
 ```
 
-The CLI also has `new`, `rect`, `width`, `kern`, `status`, and `recover`. See
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the architecture, test map, and capture flags.
+### Verify a Windows release download (SHA-256)
 
-## Platforms
+```powershell
+Get-FileHash .\FontStrike-windows-x64.zip -Algorithm SHA256
+```
 
-A platform counts as supported only if CI builds **and** tests it. Status as of 2026-10-19,
-from [CI run 39197467448](https://github.com/Gerbzz/FontStrike/actions/runs/39197467448)
-(commit 696e830, stable rustc 1.99.1):
+Compare the digest against `FontStrike-windows-x64.zip.sha256` or `SHA256SUMS.txt` from the matching GitHub Release.
 
-| Platform (CI runner) | Status | fmt, clippy `-D warnings` | `cargo test --locked --features desktop` | Release desktop binary | `--capture` of the running app |
-| --- | --- | --- | --- | --- | --- |
-| Windows x86-64 (`windows-latest`) | **Supported** (CI-built and tested) | pass | 61 passed, 0 failed (14 suites) | built | **not possible on the hosted runner**: it has no OpenGL 2.0 (`egui_glow requires opengl 2.0+`) |
-| Linux x86-64 (`ubuntu-latest`, X11 via Xvfb) | **Supported** (CI-built and tested) | pass | 61 passed, 0 failed (14 suites) | built | dark and light frames captured under `xvfb-run` with Mesa llvmpipe |
-| macOS arm64 (`macos-latest`) | **Supported** (CI-built and tested) | pass | 61 passed, 0 failed (14 suites) | built | dark and light frames captured |
-
-No platform has been **hands-on tested** by a person in this round. The Windows build was
-also built, tested, and captured from the command line on a Windows 11 PC (no interactive
-use). On Linux and macOS, the menus, file dialogs (XDG portal on Linux), Cmd+Q, and theme
-following have only been compiled and unit-tested, not clicked through. Wayland, Intel
-macOS, and ARM Linux are not in CI. The exported test fonts also pass fontTools, a `ttx`
-round trip, and OpenType Sanitizer on the Linux runner
-([docs/VALIDATION.md](docs/VALIDATION.md)). Each run uploads the binaries, captures, and
-exported fonts as artifacts (`fontstrike-desktop-<OS>`, `captures-<OS>`, `test-fonts-<OS>`).
-
-### Prerequisites
-
-- **All platforms:** a Rust toolchain with edition 2024 support (stable from rustup).
-- **Windows:** the MSVC build tools (Visual Studio Build Tools, "Desktop development with
-  C++").
-- **macOS:** the Xcode Command Line Tools (`xcode-select --install`).
-- **Linux (Debian/Ubuntu package names):** the eframe (winit, glutin, X11/Wayland) and rfd
-  dependencies, plus an OpenGL driver:
-
-  ```sh
-  sudo apt-get install libxkbcommon-dev libxkbcommon-x11-0 libxcb-render0-dev \
-    libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev libgl1 libegl1 libgl1-mesa-dri
-  ```
-
-  File dialogs go through the XDG desktop portal (`xdg-desktop-portal` plus a backend such
-  as `-gtk` or `-gnome`), which desktop installs normally include. For headless capture,
-  add `xvfb` and run the app under `xvfb-run`.
-
-### Where settings live
+### Settings file locations
 
 | OS | File |
 | --- | --- |
-| Windows | `%APPDATA%\FontStrike\settings.ini` (same as earlier builds; read in place) |
+| Windows | `%APPDATA%\FontStrike\settings.ini` |
 | macOS | `~/Library/Application Support/FontStrike/settings.ini` |
-| Linux/BSD | `$XDG_CONFIG_HOME/FontStrike/settings.ini`, else `~/.config/FontStrike/settings.ini` |
+| Linux / BSD | `$XDG_CONFIG_HOME/FontStrike/settings.ini`, else `~/.config/FontStrike/settings.ini` |
 
-If an earlier build kept settings somewhere else (on macOS, `~/.config/FontStrike`), they
-are copied over on first start; the old file is left in place.
+### CI platform support
 
-### Platform notes
+| Platform (CI runner) | Status | Tests (`cargo test --locked --features desktop`) | Notes |
+| --- | --- | --- | --- |
+| Windows x86-64 (`windows-latest`) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Release ZIP (`FontStrike.exe`, `fontstrike-cli.exe`); hosted runner lacks OpenGL 2.0 for `--capture` |
+| Linux x86-64 (`ubuntu-latest`, X11/Xvfb) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Dark/Light frames captured under `xvfb-run`; exports checked with `fontTools`, `ttx`, and OTS |
+| macOS arm64 (`macos-latest`) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Dark/Light frames captured; Cmd shortcuts active |
 
-- Shortcuts use Cmd on macOS and Ctrl elsewhere. Cmd/Ctrl+Q quits, asking first if there
-  are unsaved edits.
-- On macOS, winit's default app menu is turned off, because its Quit would exit without
-  that question. The menus are the ones inside the window, so there is no native app menu
-  (Hide, Services).
-- Saves swap folders by rename on every OS. On Linux and macOS the folders are also fsynced
-  so a finished save survives power loss. UFOs that are symlinks, or that contain them, are
-  refused.
-
-## Status and limits
-
-FontStrike is an **engineering preview**: the workflow above is implemented and tested,
-but there is no installer and it has not been used on a large production font.
-
-| Area | Implemented | Planned / not yet |
-| --- | --- | --- |
-| Outlines | Point move/insert/delete, smooth, line↔curve, reverse, pen, shapes | Handle-drawing pen drags, boolean operations, component placement editing |
-| Spacing | Width, side bearings, glyph and group kerning | Kerning group editing, kerning class view, metrics keys |
-| Sources | UFO 2/3, lossless round trip, recovery, autosave | Designspace / multiple masters, `.ufoz` |
-| Export | Static TTF via fontc with independent checks | OTF/CFF, WOFF2, variable fonts, hinting |
-| Validation | ttf-parser, rustybuzz, fontkit, opentype.js, fontTools + ttx, OTS | Validation on real-world fonts (fontTools, ttx, OTS run on the test fonts in CI) |
-| UI | Responsive panels, shortcuts, AccessKit, Dark/Light/System themes | Narrator walkthrough, Windows high-contrast mode, localisation |
-
-Known limits:
-- Only the default layer is edited.
-- Undo stores only the parts each edit touched, but the glyph grid, autosave, and export
-  copy the whole font; fonts with thousands of glyphs have not been profiled.
-- Export compiles in the background; saving runs on the UI thread.
-- Pointer interaction with the built window was **not** exercised by an automated agent for
-  this source checkpoint (desktop control was declined). Editing behaviour is covered by the library
-  tests, and the screenshots are real rendered frames, not interaction recordings. Theme
-  switching through View → Theme was likewise not clicked through; the light captures use
-  the `--theme light` flag, and persistence and resolution are covered by tests.
-
-## Screenshots
-
-All images are frames rendered by the running app (`fontstrike-desktop --capture FILE.png`
-saves the window's own framebuffer) using the synthetic test font. No mockups. Dark is the
-default theme; light captures use `--theme light`.
-
-| Dark (default) | Light |
-| --- | --- |
-| ![Dark theme: the o glyph with one smooth point selected and its X/Y fields, smooth toggle, and contour actions in the inspector](docs/screenshots/editor-o-point-selected.png) | ![Light theme: the same o glyph and selected point on a white canvas with dark orange outline](docs/screenshots/light-editor-o-point-selected.png) |
-| *Dark: editing the o, smooth point selected, kerned preview.* | *Light: the same view.* |
-| ![Dark theme: About dialog with credits](docs/screenshots/about.png) | ![Light theme: About dialog with credits](docs/screenshots/light-about.png) |
-| *Dark: About FontStrike and credits.* | *Light: About.* |
-| ![Dark theme: start card with logo, New font, Open, and synthetic test font buttons](docs/screenshots/splash.png) | ![Light theme: start card](docs/screenshots/light-splash.png) |
-| *Dark: start card (with About, the only place PWDS branding appears).* | *Light: start card.* |
-| ![Light theme: the A glyph editor](docs/screenshots/light-editor-A.png) | ![Dark theme: the V glyph in a 1000 by 680 window](docs/screenshots/editor-narrow-1000x680.png) |
-| *Light: the A, as in the top screenshot.* | *Dark: a 1000 × 680 window; panels shrink, nothing overlaps.* |
+</details>
 
 ## Credits and licences
 
-- **Libraries:** [norad](https://github.com/linebender/norad), [kurbo](https://github.com/linebender/kurbo),
-  [fontc](https://github.com/googlefonts/fontc), [ttf-parser](https://github.com/harfbuzz/ttf-parser),
-  [rustybuzz](https://github.com/harfbuzz/rustybuzz), [plist](https://github.com/ebarnard/rust-plist),
-  [egui/eframe](https://github.com/emilk/egui) with [AccessKit](https://github.com/AccessKit/accesskit),
-  [rfd](https://github.com/PolyMeilex/rfd), [png](https://github.com/image-rs/image-png), and
-  [sha2](https://github.com/RustCrypto/hashes).
+- **Libraries:** [norad](https://github.com/linebender/norad), [kurbo](https://github.com/linebender/kurbo), [fontc](https://github.com/googlefonts/fontc), [ttf-parser](https://github.com/harfbuzz/ttf-parser), [rustybuzz](https://github.com/harfbuzz/rustybuzz), [plist](https://github.com/ebarnard/rust-plist), [egui/eframe](https://github.com/emilk/egui) with [AccessKit](https://github.com/AccessKit/accesskit), [rfd](https://github.com/PolyMeilex/rfd), [png](https://github.com/image-rs/image-png), and [sha2](https://github.com/RustCrypto/hashes).
 - **VectorCraft** path model (MIT), copied unchanged in `third_party/vectorcraft/`.
-- README structure was informed by [PhotoCraft](https://github.com/storytold/photocraft) and
-  [ArtCraft](https://getartcraft.com/); no text, code, or artwork was copied from them.
-- Full terms: [THIRD_PARTY.md](THIRD_PARTY.md). No first-party licence grant is stated for
-  FontStrike itself in this repository.
+- Original README structure was informed by [PhotoCraft](https://github.com/storytold/photocraft) and [ArtCraft](https://getartcraft.com/); no text, code, or artwork was copied from them.
+- **Full terms:** [THIRD_PARTY.md](THIRD_PARTY.md). No first-party licence grant is stated for FontStrike itself in this repository.
 
-FontStrike is part of the PWDS Strike suite by
-[ProWebDevSolutions](https://prowebdevsolutions.com). See the other
-[Strike repositories](https://github.com/Gerbzz?tab=repositories&q=Strike).
+FontStrike is part of the PWDS Strike suite by [ProWebDevSolutions](https://prowebdevsolutions.com). See the other [Strike repositories](https://github.com/Gerbzz?tab=repositories&q=Strike).

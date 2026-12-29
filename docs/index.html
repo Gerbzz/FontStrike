@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FontStrike — Native Rust UFO font editor</title>
+  <meta name="description" content="Draw the shape of a letter, then keep it editable. A first-party Rust desktop editor for UFO 2/3 font sources with lossless saves, crash recovery, and verified TrueType export.">
+  <link rel="canonical" href="https://gerbzz.github.io/FontStrike/">
+  <meta property="og:title" content="FontStrike — Native Rust UFO font editor">
+  <meta property="og:description" content="Edit UFO glyph outlines, advance metrics, and kerning with lossless saves and verified TrueType export.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gerbzz.github.io/FontStrike/">
+  <meta property="og:image" content="https://gerbzz.github.io/FontStrike/assets/fontstrike-editor-a.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#080b12">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="assets/app-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="nv-body">
+  <a class="nv-skip" href="#nv-main">Skip to content</a>
+
+  <canvas id="strike-canvas" class="nv-canvas" aria-hidden="true"></canvas>
+
+  <div class="nv-canvas-tip" id="nv-canvas-tip" role="status" aria-live="polite" aria-hidden="true">
+    <div class="nv-canvas-tip-head">
+      <span class="nv-canvas-tip-dot" id="nv-canvas-tip-dot" aria-hidden="true"></span>
+      <span class="nv-canvas-tip-title" id="nv-canvas-tip-title"></span>
+    </div>
+    <span class="nv-canvas-tip-sub" id="nv-canvas-tip-sub"></span>
+  </div>
+
+  <header class="nv-chrome">
+    <a href="#ch-hero" class="nv-brand" id="nv-brand" aria-label="FontStrike home">
+      <img src="assets/app-logo.png" alt="" width="38" height="38">
+      <span class="nv-brand-text">FontStrike</span>
+    </a>
+    <nav class="nv-links" aria-label="Main">
+      <a href="#ch-timeline" id="nv-scroll-down">Gallery</a>
+      <a href="#ch-demos">Workspace</a>
+      <a href="#ch-ecosystem">Inside FontStrike</a>
+      <a href="#ch-download">Download</a>
+    </nav>
+    <a class="nv-repository" href="https://github.com/Gerbzz/FontStrike">
+      GitHub
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+    </a>
+    <button
+      type="button"
+      class="nv-menu-pill"
+      id="nv-about-btn"
+      aria-label="Open site menu"
+      aria-expanded="false"
+      aria-controls="nv-about-card"
+      aria-haspopup="dialog"
+    >
+      <span class="nv-menu-bars" aria-hidden="true">
+        <span></span>
+        <span></span>
+      </span>
+    </button>
+  </header>
+
+  <div class="nv-overlay-backdrop" id="nv-about-backdrop" aria-hidden="true"></div>
+  <div class="nv-about-card" id="nv-about-card" role="dialog" aria-modal="true" aria-label="About FontStrike" inert>
+    <div class="nv-about-head">
+      <span class="nv-about-kicker">About FontStrike</span>
+      <button type="button" class="nv-icon-close" id="nv-about-close" aria-label="Close about panel">&times;</button>
+    </div>
+    <h2 class="nv-about-title">Native Rust UFO font editor</h2>
+    <p class="nv-about-copy">
+      Edit UFO 2 and UFO 3 glyph outlines, advance widths, side bearings, and glyph or group kerning directly, with lossless journalled saves and verified TrueType export.
+    </p>
+    <nav class="nv-about-nav" aria-label="On this page">
+      <ul>
+        <li><a href="#ch-timeline">Gallery</a></li>
+        <li><a href="#ch-demos">Workspace</a></li>
+        <li><a href="#ch-ecosystem">Inside FontStrike</a></li>
+        <li><a href="#ch-download">Download</a></li>
+      </ul>
+    </nav>
+    <div class="nv-about-actions">
+      <a class="nv-glass-btn nv-glass-btn-orange" id="drawer-download-btn" href="https://github.com/Gerbzz/FontStrike/releases/latest" target="_blank" rel="noopener">Download for Windows x64</a>
+      <button type="button" class="nv-glass-btn" id="nv-open-chapters-from-about">Chapters</button>
+      <button type="button" class="nv-glass-btn" id="nv-open-index-btn">Project index</button>
+    </div>
+    <nav class="nv-about-nav" aria-label="Project links">
+      <span class="nv-about-nav-label">Repository &amp; Verification</span>
+      <ul>
+        <li><a href="https://github.com/Gerbzz/FontStrike" target="_blank" rel="noopener">Source on GitHub</a></li>
+        <li><a href="https://github.com/Gerbzz/FontStrike/releases/latest" target="_blank" rel="noopener">Latest Release</a></li>
+        <li><a href="https://github.com/Gerbzz/FontStrike/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">Export Validation</a></li>
+        <li><a href="https://github.com/Gerbzz/FontStrike/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener">Third-Party Notices</a></li>
+      </ul>
+    </nav>
+    <div class="nv-about-foot">
+      <img src="assets/pwds-logo-orange.svg" alt="ProWebDevSolutions" class="nv-foot-logo" width="60" height="26" loading="eager">
+      <span class="nv-about-legal">Built in first-party Rust by ProWebDevSolutions (@Gerbzz). Engineering preview; see THIRD_PARTY.md for upstream attribution.</span>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    class="nv-progress-pill"
+    id="nv-chapters-btn"
+    aria-label="Open chapters"
+    aria-expanded="false"
+    aria-controls="nv-chapters-drawer"
+    aria-haspopup="dialog"
+  >
+    <span class="nv-pill-track" aria-hidden="true">
+      <span class="nv-pill-fill" id="nv-pill-fill"></span>
+    </span>
+    <span class="nv-pill-ticks" aria-hidden="true">
+      <span class="nv-pill-dot is-active" data-pill-ch="1"></span>
+      <span class="nv-pill-dot" data-pill-ch="2"></span>
+      <span class="nv-pill-dot" data-pill-ch="3"></span>
+    </span>
+  </button>
+
+  <div class="nv-overlay-backdrop" id="nv-chapters-backdrop" aria-hidden="true"></div>
+  <div class="nv-chapters-drawer" id="nv-chapters-drawer" role="dialog" aria-modal="true" aria-label="Page chapters" inert>
+    <div class="nv-drawer-head">
+      <span class="nv-drawer-heading">Chapters</span>
+      <button type="button" class="nv-icon-close" id="nv-chapters-close" aria-label="Close chapters drawer">&times;</button>
+    </div>
+
+    <ol class="nv-chapter-list">
+      <li class="nv-chapter-item is-active" data-drawer-ch="1">
+        <button type="button" class="nv-chapter-jump" data-jump="#ch-timeline">
+          <span class="nv-chapter-num">1</span>
+          <span class="nv-chapter-name">Gallery and editor captures</span>
+        </button>
+        <div class="nv-chapter-bar" aria-hidden="true">
+          <div class="nv-chapter-bar-fill" id="nv-ch-bar-1"></div>
+        </div>
+      </li>
+
+      <li class="nv-chapter-item" data-drawer-ch="2">
+        <button type="button" class="nv-chapter-jump" data-jump="#ch-demos">
+          <span class="nv-chapter-num">2</span>
+          <span class="nv-chapter-name">Workspace and UFO pipeline</span>
+        </button>
+        <div class="nv-chapter-bar" aria-hidden="true">
+          <div class="nv-chapter-bar-fill" id="nv-ch-bar-2"></div>
+        </div>
+      </li>
+
+      <li class="nv-chapter-item" data-drawer-ch="3">
+        <button type="button" class="nv-chapter-jump" data-jump="#ch-ecosystem">
+          <span class="nv-chapter-num">3</span>
+          <span class="nv-chapter-name">Inside FontStrike and download</span>
+        </button>
+        <div class="nv-chapter-bar" aria-hidden="true">
+          <div class="nv-chapter-bar-fill" id="nv-ch-bar-3"></div>
+        </div>
+      </li>
+    </ol>
+
+    <div class="nv-drawer-foot">
+      <img src="assets/pwds-logo-orange.svg" alt="ProWebDevSolutions" class="nv-foot-logo" width="60" height="26" loading="eager">
+      <span class="nv-drawer-legal">FontStrike &middot; Windows x64 &middot; UFO 2/3 &amp; TTF</span>
+    </div>
+  </div>
+
+  <main id="nv-main" class="nv-main">
+    <section class="nv-section nv-hero" id="ch-hero" data-tint="obsidian" data-chapter-id="0">
+      <div class="nv-hero-art" aria-hidden="true">
+        <div class="nv-orbit">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <img src="assets/app-logo.png" width="174" height="174" alt="">
+      </div>
+      <div class="nv-hero-inner">
+        <h1 class="nv-hero-title">Draw letters. Keep UFOs intact.</h1>
+        <p class="nv-hero-sub">A first-party Rust desktop editor for UFO font sources. Edit outlines, metrics, and kerning with lossless saves, crash recovery, and verified TrueType export.</p>
+        <div class="nv-hero-actions">
+          <a class="nv-cta-primary" id="hero-download-btn" href="https://github.com/Gerbzz/FontStrike/releases/latest">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>
+            Download for Windows x64
+          </a>
+          <a class="nv-scroll-pill" href="#ch-timeline">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>
+            Explore gallery <span>5 captures</span>
+          </a>
+        </div>
+        <p class="nv-hero-meta">Pure Rust &nbsp;·&nbsp; UFO 2/3 &amp; TTF &nbsp;·&nbsp; Windows x64<span id="nv-version"></span></p>
+      </div>
+    </section>
+
+    <section class="nv-section nv-timeline-wrap" id="ch-timeline" data-tint="slate" data-chapter-id="1" aria-label="FontStrike gallery">
+      <div class="nv-timeline-sticky">
+        <div class="nv-focal-stage" id="nv-focal-stage">
+          <figure class="nv-focal-figure">
+            <button type="button" class="nv-plate-trigger nv-vitrine-trigger" id="nv-focal-btn" data-open-id="fontstrike-desktop" aria-label="Open capture in detail" aria-haspopup="dialog">
+              <span class="nv-vitrine-case" id="nv-focal-vitrine">
+                <span class="nv-vitrine-glow" aria-hidden="true"></span>
+                <img id="nv-focal-img" src="assets/fontstrike-editor-a.png" alt="FontStrike editing glyph A in dark theme with metric guides, inspector, and live kerned preview" width="1360" height="840">
+              </span>
+            </button>
+            <figcaption class="nv-caption">
+              <div class="nv-caption-primary">
+                <button type="button" class="nv-caption-link" id="nv-focal-title-link" data-open-id="fontstrike-desktop">Editing the A glyph in Dark-Studio</button>
+                <button type="button" class="nv-motion-toggle" id="nv-motion-toggle" hidden>Show still</button>
+              </div>
+              <p class="nv-narrative-text" id="nv-focal-narrative">Glyph grid, counter outline on metric guides, advance width and kerning pairs, and a live kerned sample strip rendered directly from the UFO model.</p>
+            </figcaption>
+          </figure>
+          <nav class="nv-scrubber" id="nv-scrubber" aria-label="Capture gallery">
+            <div class="nv-scrubber-inner">
+              <div class="nv-scrubber-top">
+                <button type="button" class="nv-scrub-arrow" id="nv-scrub-prev" aria-label="Previous capture">&larr;</button>
+                <div
+                  class="nv-scrubber-track"
+                  id="nv-scrubber-track"
+                  role="slider"
+                  tabindex="0"
+                  aria-label="Select a capture"
+                  aria-valuemin="1"
+                  aria-valuemax="5"
+                  aria-valuenow="1"
+                  aria-valuetext="01 Glyph A"
+                >
+                  <div class="nv-scrubber-fill" id="nv-scrubber-fill"></div>
+                  <span class="nv-scrubber-thumb" id="nv-scrubber-thumb" aria-hidden="true"></span>
+                </div>
+                <button type="button" class="nv-scrub-arrow" id="nv-scrub-next" aria-label="Next capture">&rarr;</button>
+              </div>
+              <div class="nv-scrubber-stops" id="nv-scrubber-stops">
+                <button type="button" class="nv-scrub-stop is-active" data-stop-idx="0"><span>01</span><em>Glyph A</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="1"><span>02</span><em>Curves</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="2"><span>03</span><em>Light A</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="3"><span>04</span><em>Light o</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="4"><span>05</span><em>Compact</em></button>
+              </div>
+            </div>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <section class="nv-section nv-monument-section" id="ch-demos" data-tint="prussian" data-chapter-id="2">
+      <h2 class="nv-chapter-statement">Built for point-level control</h2>
+      <div class="nv-vitrine-pair">
+        <div class="nv-vitrine-item">
+          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="fontstrike-outline" aria-label="Inspect cubic Bezier outline editing">
+            <img src="assets/fontstrike-bezier-o.png" alt="FontStrike editing the o glyph with a smooth point selected, cubic Bezier handles, and inspector controls" width="1360" height="840" loading="lazy">
+          </button>
+          <div class="nv-caption">
+            <h3>Edit outlines, handles, and kerning</h3>
+            <p>Switch between <strong>Select</strong> (<kbd>V</kbd>) and <strong>Pen</strong> (<kbd>P</kbd>), double-click segments to insert points, toggle smooth curves, and edit numeric X/Y coordinates or side bearings directly on UFO contours.</p>
+          </div>
+          <div class="nv-cursor-bar" id="nv-feature-bar" role="group" aria-label="Explore core modes and formats">
+            <p class="nv-cursor-heading">Core modes &amp; formats</p>
+            <button type="button" class="nv-cursor-chip is-active" data-feature-chip="fontstrike-outline">Select &amp; Pen</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="fontstrike-kerning">Metrics &amp; Kern</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="fontstrike-storage">Lossless UFO 3</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="fontstrike-export">Verified TTF</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="fontstrike-theme">WCAG AA Themes</button>
+            <button type="button" class="nv-cursor-chip" data-feature-chip="fontstrike-cli">Headless CLI</button>
+            <p class="nv-cursor-note" id="nv-feature-note" aria-live="polite">Point-level cubic and quadratic contour operations, segment conversions, shape builders, and hit testing.</p>
+          </div>
+        </div>
+        <figure class="nv-vitrine-item">
+          <button type="button" class="nv-plate-trigger nv-pair-vitrine" data-open-id="fontstrike-export" aria-label="Inspect Light theme and verified TTF export">
+            <img src="assets/fontstrike-light-a.png" alt="FontStrike in warm Light theme displaying glyph A with high-contrast outlines and kerned preview" width="1360" height="840" loading="lazy">
+          </button>
+          <figcaption class="nv-caption">
+            <h3>Lossless saves and verified export</h3>
+            <p>Press <kbd>Ctrl+S</kbd> to stage, reload-verify, journal, and atomically swap your <code>.ufo</code> folder while preserving unknown plists, extra layers, and <code>features.fea</code> byte-for-byte.</p>
+            <p>Press <kbd>Ctrl+E</kbd> to compile TrueType <code>.ttf</code> on a background thread with <strong>fontc</strong>, verify tables and bounds via <strong>ttf-parser</strong>, and shape kerning with <strong>rustybuzz</strong> before replacing the output.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="nv-section nv-sphere-section" id="ch-ecosystem" data-tint="indigo" data-chapter-id="3">
+      <div class="nv-sphere-stage" id="ch-sphere">
+        <div class="nv-sphere-editorial">
+          <h2 class="nv-sphere-statement">Inside FontStrike</h2>
+          <p>Explore the Rust modules, outline and kerning tools, lossless UFO storage pipeline, and five-validator TrueType export checks behind the app.</p>
+          <p class="nv-sphere-controls-note">Drag to rotate. Hover to hold a plate still, or select it to inspect details.</p>
+          <a class="nv-scroll-pill" href="#ch-download">Browse all 15 entries</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="nv-section nv-archive-section" id="ch-download" data-tint="obsidian" data-chapter-id="3">
+      <div class="nv-archive-inner">
+        <div class="nv-archive-header">
+          <h2 class="nv-archive-title">Project index</h2>
+          <div class="nv-filter-bar" id="nv-filter-bar" role="group" aria-label="Filter entries"></div>
+        </div>
+        <ol class="nv-catalogue-list" id="nv-catalogue-list"></ol>
+      </div>
+
+      <div class="nv-closing-cta">
+        <h2 class="nv-closing-statement">Start editing UFO sources</h2>
+        <p>Extract the ZIP and open <strong>FontStrike.exe</strong> (or run <strong>fontstrike-cli.exe</strong>). Choose <strong>Try the synthetic test font…</strong> on the start card to edit outlines and export a verified <code>.ttf</code>.</p>
+        <div class="nv-release-actions">
+          <a class="nv-cta-primary nv-cta-lg" id="closing-download-btn" href="https://github.com/Gerbzz/FontStrike/releases/latest" target="_blank" rel="noopener">
+            Download FontStrike for Windows x64
+          </a>
+          <a class="nv-scroll-pill nv-cta-lg" href="https://github.com/Gerbzz/FontStrike" target="_blank" rel="noopener">
+            Explore Repository
+          </a>
+        </div>
+
+        <p class="nv-release-meta" id="release-meta">
+          v0.1.0 &middot; Windows x64 ZIP from GitHub Releases &middot; See THIRD_PARTY.md
+        </p>
+
+        <details class="nv-verify-disclosure">
+          <summary>Check your download (SHA-256)</summary>
+          <div class="nv-verify-body">
+            <p>Run this command in PowerShell from the download folder. Compare the hash with <code>FontStrike-windows-x64.zip.sha256</code> or <code>SHA256SUMS.txt</code> attached to the same release.</p>
+            <div class="nv-code-row">
+              <code id="verify-cmd">Get-FileHash .\FontStrike-windows-x64.zip -Algorithm SHA256</code>
+              <button type="button" class="nv-copy-btn" id="copy-verify-btn">Copy</button>
+            </div>
+            <p class="nv-verify-links">
+              <a href="https://github.com/Gerbzz/FontStrike/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">Read Export Validation Record</a>
+              <a href="https://github.com/Gerbzz/FontStrike/releases" target="_blank" rel="noopener">View all releases &amp; checksums</a>
+            </p>
+          </div>
+        </details>
+      </div>
+
+      <footer class="nv-footer">
+        <div class="nv-footer-inner">
+          <div class="nv-footer-brand">
+            <a href="#ch-hero" class="nv-footer-logo-link" aria-label="Back to top">
+              <img src="assets/pwds-logo-orange.svg" alt="ProWebDevSolutions" width="76" height="33" loading="eager">
+            </a>
+            <p class="nv-footer-sub">Built in Rust by ProWebDevSolutions (<a href="https://github.com/Gerbzz" target="_blank" rel="noopener">@Gerbzz</a>)</p>
+          </div>
+
+          <nav class="nv-footer-nav" aria-label="FontStrike GitHub and release links">
+            <a href="https://github.com/Gerbzz/FontStrike" target="_blank" rel="noopener">GitHub Repository</a>
+            <a href="https://github.com/Gerbzz/FontStrike/releases" target="_blank" rel="noopener">Windows Releases</a>
+            <a href="https://github.com/Gerbzz/FontStrike/actions" target="_blank" rel="noopener">CI Builds</a>
+            <a href="https://github.com/Gerbzz/FontStrike/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">Export Validation</a>
+            <a href="https://github.com/Gerbzz/FontStrike/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener">Third-Party Notices</a>
+          </nav>
+
+          <p class="nv-footer-legal">
+            Part of the PWDS Strike suite by <a href="https://prowebdevsolutions.com" target="_blank" rel="noopener">ProWebDevSolutions</a>. Built with <a href="https://github.com/linebender/norad" target="_blank" rel="noopener">norad</a>, <a href="https://github.com/googlefonts/fontc" target="_blank" rel="noopener">fontc</a>, <a href="https://github.com/emilk/egui" target="_blank" rel="noopener">egui</a>, and the VectorCraft path model (MIT); see <a href="https://github.com/Gerbzz/FontStrike/blob/main/THIRD_PARTY.md" target="_blank" rel="noopener">THIRD_PARTY.md</a>.
+          </p>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <dialog class="nv-modal" id="nv-plate-modal" closedby="any" aria-labelledby="nv-modal-title">
+    <div class="nv-modal-shell">
+      <button type="button" class="nv-icon-close" id="nv-modal-close" aria-label="Close details" autofocus>&times;</button>
+      <div class="nv-modal-media" id="nv-modal-media">
+        <div class="nv-modal-mat" id="nv-modal-mat">
+          <span class="nv-modal-spotlight" id="nv-modal-spotlight" aria-hidden="true"></span>
+          <img id="nv-modal-img" src="assets/app-logo.png" alt="" width="512" height="512">
+        </div>
+        <div class="nv-modal-media-toggle" id="nv-modal-media-toggle" hidden>
+          <button type="button" class="nv-media-tab is-active" data-view="preview">Capture</button>
+          <button type="button" class="nv-media-tab" data-view="icon">FontStrike Badge</button>
+        </div>
+        <p class="nv-modal-plate-note" id="nv-modal-plate-note"></p>
+      </div>
+
+      <div class="nv-modal-body">
+        <div class="nv-modal-top">
+          <span class="nv-modal-index" id="nv-modal-index">Module 01 of 15</span>
+        </div>
+
+        <h2 class="nv-modal-title" id="nv-modal-title">FontStrike</h2>
+        <p class="nv-modal-meta" id="nv-modal-meta">Rust Module &middot; First-Party Rust</p>
+
+        <p class="nv-modal-headline" id="nv-modal-headline"></p>
+        <p class="nv-modal-about" id="nv-modal-about"></p>
+
+        <ul class="nv-modal-features" id="nv-modal-features"></ul>
+
+        <dl class="nv-modal-specs" id="nv-modal-specs"></dl>
+
+        <div class="nv-modal-foot">
+          <button type="button" class="nv-step-btn" id="nv-modal-prev">&larr; Prev</button>
+          <span class="nv-step-counter" id="nv-modal-counter">01 / 15</span>
+          <button type="button" class="nv-step-btn" id="nv-modal-next">Next &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
