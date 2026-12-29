@@ -272,7 +272,7 @@ impl GlyphCategory {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum InspectorTab {
     Glyph,
     Kerning,
@@ -290,7 +290,7 @@ impl InspectorTab {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SpecimenMode {
     Strip,
     Waterfall,
@@ -457,6 +457,7 @@ struct App {
     fonts_loaded: bool,
     // Lifecycle & theme
     recent_projects: Vec<PathBuf>,
+    last_window_title: String,
     last_autosave: Instant,
     allow_close: bool,
     capture: Option<PathBuf>,
@@ -468,6 +469,18 @@ struct App {
     persist_theme: bool,
     fallback_system: Option<Mode>,
     paper_overridden: bool,
+    #[cfg(test)]
+    last_inspector_rect: Option<Rect>,
+    #[cfg(test)]
+    last_preview_rect: Option<Rect>,
+    #[cfg(test)]
+    last_specimen_frame_rect: Option<Rect>,
+    #[cfg(test)]
+    last_sample_edit_rect: Option<Rect>,
+    #[cfg(test)]
+    last_glyph_panel_rect: Option<Rect>,
+    #[cfg(test)]
+    last_clear_filter_rect: Option<Rect>,
 }
 
 // ----- helpers ---------------------------------------------------------------
@@ -648,6 +661,29 @@ fn activated(resp: &egui::Response, ui: &egui::Ui) -> bool {
 
 fn hint(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(text).small().color(c_muted())).wrap());
+}
+
+/// Single-line `TextEdit` strictly bounded to `width`, preventing egui 0.30's
+/// `builder.rs` galley-overflow `allocate_rect` from inflating parent panels.
+fn clipped_text_edit(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    width: f32,
+    hint_text: &str,
+) -> egui::Response {
+    let w = width.max(24.0);
+    let (slot, _) = ui.allocate_exact_size(vec2(w, 22.0), Sense::hover());
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(slot).layout(
+        egui::Layout::centered_and_justified(egui::Direction::TopDown),
+    ));
+    child.set_clip_rect(slot.expand(2.0).intersect(ui.clip_rect()));
+    let mut edit = egui::TextEdit::singleline(text)
+        .desired_width(w)
+        .clip_text(true);
+    if !hint_text.is_empty() {
+        edit = edit.hint_text(hint_text);
+    }
+    child.add(edit)
 }
 
 fn primary(text: &str) -> egui::Button<'static> {
@@ -1042,6 +1078,55 @@ fn paint_diamond(
     painter.add(egui::Shape::convex_polygon(pts, fill, stroke));
 }
 
+/// Smooth corner-aware right-edge fade reaching full opacity (`alpha = 255`) flush at
+/// `inner_vp.max.x` so overflowing specimen ink vanishes cleanly inside the rounded frame border.
+fn paint_right_edge_fade(
+    painter: &egui::Painter,
+    inner_vp: Rect,
+    y_min: f32,
+    y_max: f32,
+    fade_w: f32,
+    bg_col: Color32,
+    corner_r: f32,
+) {
+    let steps = 12;
+    let y0_clamped = y_min.max(inner_vp.min.y);
+    let y1_clamped = y_max.min(inner_vp.max.y);
+    if y1_clamped <= y0_clamped || fade_w <= 1.0 {
+        return;
+    }
+    for i in 0..steps {
+        let t0 = i as f32 / steps as f32;
+        let t1 = (i + 1) as f32 / steps as f32;
+        let x0 = inner_vp.max.x - fade_w * (1.0 - t0);
+        let x1 = inner_vp.max.x - fade_w * (1.0 - t1);
+        // Keep every fade slice strictly inside the top-right / bottom-right rounded corner arc
+        let dx = (x1 - (inner_vp.max.x - corner_r)).max(0.0);
+        let corner_inset = if dx > 0.0 && corner_r > 0.0 {
+            corner_r - (corner_r * corner_r - dx * dx).max(0.0).sqrt()
+        } else {
+            0.0
+        };
+        let sy0 = y0_clamped.max(inner_vp.min.y + corner_inset);
+        let sy1 = y1_clamped.min(inner_vp.max.y - corner_inset);
+        if sy1 <= sy0 {
+            continue;
+        }
+        // Ramp quadratically and hold full alpha=255 across the final two strips flush against the border
+        let alpha = if i + 2 >= steps {
+            255
+        } else {
+            let u = (i + 1) as f32 / (steps - 1) as f32;
+            ((u * u) * 255.0).round().clamp(0.0, 255.0) as u8
+        };
+        painter.rect_filled(
+            Rect::from_min_max(pos2(x0, sy0), pos2(x1, sy1)),
+            0.0,
+            Color32::from_rgba_unmultiplied(bg_col.r(), bg_col.g(), bg_col.b(), alpha),
+        );
+    }
+}
+
 // ----- App implementation ---------------------------------------------------
 
 impl App {
@@ -1112,6 +1197,7 @@ impl App {
             pwds: None,
             fonts_loaded: false,
             recent_projects: Vec::new(),
+            last_window_title: "FontStrike".into(),
             last_autosave: Instant::now(),
             allow_close: false,
             capture,
@@ -1123,6 +1209,18 @@ impl App {
             persist_theme: false,
             fallback_system: None,
             paper_overridden: false,
+            #[cfg(test)]
+            last_inspector_rect: None,
+            #[cfg(test)]
+            last_preview_rect: None,
+            #[cfg(test)]
+            last_specimen_frame_rect: None,
+            #[cfg(test)]
+            last_sample_edit_rect: None,
+            #[cfg(test)]
+            last_glyph_panel_rect: None,
+            #[cfg(test)]
+            last_clear_filter_rect: None,
         };
         app.select_default();
         if let Some(name) = select {
@@ -1556,7 +1654,45 @@ impl App {
             .set_title("Save UFO as")
             .set_file_name(name)
             .save_file();
-        self.session.save_as(picked);
+        if self.session.save_as(picked)
+            && let Some(root) = self.project().map(|p| p.root().to_path_buf())
+        {
+            self.record_recent(&root);
+        }
+    }
+
+    fn remove_kerning_pair(&mut self, l: &str, r: &str) {
+        let Some(p) = self.session.project.as_mut() else {
+            return;
+        };
+        let res = p.remove_kerning(l, r);
+        if self.report(res).is_some()
+            && self.focused_kern_pair.as_ref() == Some(&(l.to_string(), r.to_string()))
+        {
+            self.focused_kern_pair = None;
+        }
+    }
+
+    fn sync_window_title(&mut self, ctx: &egui::Context) {
+        let title = if let Some(p) = self.project() {
+            let m = p.metrics();
+            let full = format!("{} {}", m.family.trim(), m.style.trim())
+                .trim()
+                .to_string();
+            let label = if full.is_empty() {
+                fontstrike::session::display_name(p.root())
+            } else {
+                full
+            };
+            let dirty = if self.session.has_unsaved() { "*" } else { "" };
+            format!("{dirty}{label} — FontStrike")
+        } else {
+            "FontStrike".to_string()
+        };
+        if title != self.last_window_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.last_window_title = title;
+        }
     }
 
     fn export(&mut self) {
@@ -2067,14 +2203,15 @@ impl App {
                     });
 
                     if let Some(p) = self.project() {
-                        let show_pill = ctx.screen_rect().width() >= 1040.0;
+                        let screen_w = ctx.screen_rect().width();
+                        let show_pill = screen_w >= 940.0;
                         if show_pill {
                             ui.add_space(6.0);
                             ui.separator();
                             ui.add_space(4.0);
                             let m = p.metrics();
                             let dirty = self.session.has_unsaved();
-                            let compact_pill = ctx.screen_rect().width() < 1200.0;
+                            let compact_pill = screen_w < 1200.0;
                             let family_pill = if compact_pill {
                                 truncate(&m.family, 14)
                             } else {
@@ -2084,10 +2221,14 @@ impl App {
                                 .fill(c_surface())
                                 .stroke(Stroke::new(1.0_f32, c_line()))
                                 .rounding(Rounding::same(14.0))
-                                .inner_margin(egui::Margin::symmetric(10.0, 3.0))
+                                .inner_margin(egui::Margin::symmetric(
+                                    if compact_pill { 8.0 } else { 10.0 },
+                                    3.0,
+                                ))
                                 .show(ui, |ui| {
                                     ui.horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing.x = 6.0;
+                                        ui.spacing_mut().item_spacing.x =
+                                            if compact_pill { 5.0 } else { 6.0 };
                                         if dirty {
                                             let (dot, _) = ui.allocate_exact_size(
                                                 vec2(7.0, 7.0),
@@ -2109,8 +2250,13 @@ impl App {
                                                 .map(|c| format!(" U+{:04X}", c as u32))
                                                 .unwrap_or_default();
                                             let w = p.width(sel).unwrap_or(0.0);
+                                            let glyph_tag = if compact_pill {
+                                                format!("{}{cp}", truncate(sel, 8))
+                                            } else {
+                                                format!("{sel}{cp}")
+                                            };
                                             ui.label(
-                                                RichText::new(format!("{sel}{cp}"))
+                                                RichText::new(glyph_tag)
                                                     .small()
                                                     .monospace()
                                                     .color(c_accent()),
@@ -2476,8 +2622,8 @@ impl App {
             ui.checkbox(&mut self.opts.snap_grid, "Snap to integer units");
             ui.separator();
             ui.checkbox(&mut self.drawer_open, "Specimen & waterfall drawer");
+            ui.separator();
         }
-        ui.separator();
         ui.menu_button("Theme", |ui| {
             for pref in ThemePref::ALL {
                 let label = if pref == ThemePref::System {
@@ -2689,12 +2835,9 @@ impl App {
                 ui.add_space(5.0);
                 ui.horizontal(|ui| {
                     let has_filter = !self.filter.is_empty();
-                    let w = (ui.available_width() - if has_filter { 26.0 } else { 0.0 }).max(60.0);
-                    let search_resp = ui.add(
-                        egui::TextEdit::singleline(&mut self.filter)
-                            .hint_text("Search name, char, U+…")
-                            .desired_width(w),
-                    );
+                    let w = (ui.available_width() - if has_filter { 28.0 } else { 0.0 }).max(60.0);
+                    let search_resp =
+                        clipped_text_edit(ui, &mut self.filter, w, "Search name, char, U+…");
                     search_resp.widget_info(|| {
                         egui::WidgetInfo::text_edit(
                             true,
@@ -2785,29 +2928,48 @@ impl App {
                 let mut clicked = None;
                 let mut ctx_action: Option<(String, u8)> = None;
 
-                egui::ScrollArea::vertical().auto_shrink(false).show_rows(
-                    ui,
-                    tile_h + gap,
-                    rows,
-                    |ui, range| {
-                        ui.spacing_mut().item_spacing = vec2(gap, gap);
-                        for row in range {
-                            ui.horizontal(|ui| {
-                                for name in names.iter().skip(row * cols).take(cols) {
-                                    let (hit, act) = self.glyph_tile(ui, name, tile_w, tile_h);
-                                    if hit {
-                                        clicked = Some(name.clone());
-                                    }
-                                    if let Some(a) = act {
-                                        ctx_action = Some((name.clone(), a));
-                                    }
-                                }
-                            });
-                        }
-                    },
-                );
+                #[cfg(test)]
+                {
+                    self.last_glyph_panel_rect = Some(ui.max_rect());
+                    self.last_clear_filter_rect = None;
+                }
                 if names.is_empty() {
-                    hint(ui, "No glyphs match the active filter.");
+                    ui.add_space(16.0);
+                    ui.vertical_centered(|ui| {
+                        hint(ui, "No glyphs match the active filter.");
+                        ui.add_space(8.0);
+                        let clear_resp = ui.add(ghost_pill("Clear filter", false));
+                        #[cfg(test)]
+                        {
+                            self.last_clear_filter_rect = Some(clear_resp.rect);
+                        }
+                        if clear_resp.clicked() {
+                            self.filter.clear();
+                            self.category = GlyphCategory::All;
+                        }
+                    });
+                } else {
+                    egui::ScrollArea::vertical().auto_shrink(false).show_rows(
+                        ui,
+                        tile_h + gap,
+                        rows,
+                        |ui, range| {
+                            ui.spacing_mut().item_spacing = vec2(gap, gap);
+                            for row in range {
+                                ui.horizontal(|ui| {
+                                    for name in names.iter().skip(row * cols).take(cols) {
+                                        let (hit, act) = self.glyph_tile(ui, name, tile_w, tile_h);
+                                        if hit {
+                                            clicked = Some(name.clone());
+                                        }
+                                        if let Some(a) = act {
+                                            ctx_action = Some((name.clone(), a));
+                                        }
+                                    }
+                                });
+                            }
+                        },
+                    );
                 }
                 if let Some(n) = clicked {
                     self.select_glyph(&n);
@@ -3025,7 +3187,7 @@ impl App {
 
     fn inspector(&mut self, ctx: &egui::Context) {
         let narrow = ctx.screen_rect().width() < 1150.0;
-        egui::SidePanel::right("inspector")
+        let resp = egui::SidePanel::right("inspector")
             .default_width(if narrow { 258.0 } else { 308.0 })
             .width_range(248.0..=420.0)
             .resizable(true)
@@ -3043,7 +3205,7 @@ impl App {
                     .rounding(Rounding::same(8.0))
                     .inner_margin(egui::Margin::same(3.0))
                     .show(ui, |ui| {
-                        let tab_w = (ui.available_width() - 8.0) / 3.0;
+                        let tab_w = ((ui.available_width() - 8.0) / 3.0).max(58.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             for (tab, label) in [
@@ -3104,6 +3266,12 @@ impl App {
                         InspectorTab::FontInfo => self.tab_font_info(ui),
                     });
             });
+        #[cfg(test)]
+        {
+            self.last_inspector_rect = Some(resp.response.rect);
+        }
+        #[cfg(not(test))]
+        let _ = resp;
     }
 
     fn metric_row(
@@ -3186,15 +3354,16 @@ impl App {
             return;
         };
 
+        let narrow_panel = ui.available_width() < 268.0;
+
         // 1. Identity Section
         studio_section(ui, "Identity", true, |ui| {
-            let field_w = (ui.available_width() - 72.0).clamp(96.0, 220.0);
+            let field_w = (ui.available_width() - 82.0).clamp(76.0, 220.0);
             ui.horizontal(|ui| {
                 let l = ui.label(RichText::new("Name").small().color(c_muted()));
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let r = ui
-                        .add(egui::TextEdit::singleline(&mut self.name_buf).desired_width(field_w))
-                        .labelled_by(l.id);
+                    let r =
+                        clipped_text_edit(ui, &mut self.name_buf, field_w, "").labelled_by(l.id);
                     if r.changed() {
                         self.identity_error = None;
                     }
@@ -3226,12 +3395,7 @@ impl App {
             ui.horizontal(|ui| {
                 let l = ui.label(RichText::new("Unicode").small().color(c_muted()));
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let r = ui
-                        .add(
-                            egui::TextEdit::singleline(&mut self.unicode_buf)
-                                .hint_text("e.g. 0053")
-                                .desired_width(field_w),
-                        )
+                    let r = clipped_text_edit(ui, &mut self.unicode_buf, field_w, "e.g. 0053")
                         .labelled_by(l.id)
                         .on_hover_text("Hex codes or characters separated by spaces");
                     if r.changed() {
@@ -3305,7 +3469,7 @@ impl App {
 
         // 2. Metrics & Spacing Section (exact flush right-aligned column, zero panel bloat!)
         studio_section(ui, "Metrics & Spacing", false, |ui| {
-            let num_w = 84.0_f32;
+            let num_w = if narrow_panel { 66.0_f32 } else { 84.0_f32 };
             if let Some(v) = self.metric_row(
                 ui,
                 "Advance Width",
@@ -3342,6 +3506,9 @@ impl App {
             }
             ui.add_space(5.0);
             ui.horizontal(|ui| {
+                if narrow_panel {
+                    ui.spacing_mut().button_padding.x = 6.0;
+                }
                 ui.spacing_mut().item_spacing.x = 5.0;
                 if ui
                     .add_enabled(sb.is_some(), ghost_pill("Center", false))
@@ -3410,9 +3577,10 @@ impl App {
                         );
                     });
                     ui.add_space(4.0);
-                    let xy_w = ((ui.available_width() - 50.0) / 2.0).clamp(64.0, 100.0);
+                    let xy_w = ((ui.available_width() - 48.0) / 2.0).clamp(52.0, 96.0);
                     egui::Grid::new("node-xy")
                         .num_columns(4)
+                        .min_col_width(0.0)
                         .spacing([6.0, 5.0])
                         .show(ui, |ui| {
                             if let Some(x) = self.drag_value(
@@ -3438,12 +3606,15 @@ impl App {
                             ui.end_row();
                         });
                     ui.add_space(5.0);
-                    let half = ((ui.available_width() - 6.0) / 2.0).max(80.0);
+                    let half = ((ui.available_width() - 6.0) / 2.0).floor().max(60.0);
                     if pt.typ != PointType::OffCurve {
                         let seg = glyph.contours.get(id.contour).and_then(|c| {
                             outline::segments(c).into_iter().find(|s| s.end == id.point)
                         });
                         ui.horizontal(|ui| {
+                            if narrow_panel {
+                                ui.spacing_mut().button_padding.x = 5.0;
+                            }
                             ui.spacing_mut().item_spacing.x = 6.0;
                             let w = if seg.is_some() {
                                 half
@@ -3470,9 +3641,18 @@ impl App {
                         ui.add_space(4.0);
                     }
                     ui.horizontal(|ui| {
+                        if narrow_panel {
+                            ui.spacing_mut().button_padding.x = 5.0;
+                        }
                         ui.spacing_mut().item_spacing.x = 6.0;
+                        let rev_lbl = if narrow_panel {
+                            "Reverse"
+                        } else {
+                            "Reverse Contour"
+                        };
                         if ui
-                            .add_sized([half, 24.0], ghost_pill("Reverse Contour", false))
+                            .add_sized([half, 24.0], ghost_pill(rev_lbl, false))
+                            .on_hover_text("Reverse contour winding direction")
                             .clicked()
                         {
                             self.edit_glyph(|p, g| p.reverse_contour(g, id.contour));
@@ -3516,42 +3696,71 @@ impl App {
         collapsible_section(ui, "Transforms", &mut transforms_open, |ui| {
             let has_outlines = !glyph.contours.is_empty();
             ui.add_enabled_ui(has_outlines, |ui| {
-                let btn_w = ((ui.available_width() - 12.0) / 4.0).max(48.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    for (lbl, act) in [
-                        ("Flip H", 0),
-                        ("Flip V", 1),
-                        ("Rot -90°", 2),
-                        ("Rot +90°", 3),
+                let mut xform_act: Option<u8> = None;
+                if narrow_panel {
+                    let half = ((ui.available_width() - 6.0) / 2.0).floor().max(60.0);
+                    for row in [
+                        [("Flip H", 0u8), ("Flip V", 1u8)],
+                        [("Rot -90°", 2u8), ("Rot +90°", 3u8)],
                     ] {
-                        if ui
-                            .add_sized([btn_w, 24.0], ghost_pill(lbl, false))
-                            .clicked()
-                        {
-                            match act {
-                                0 => {
-                                    self.edit_glyph(|p, g| p.flip_horizontal(g));
-                                }
-                                1 => {
-                                    self.edit_glyph(|p, g| p.flip_vertical(g));
-                                }
-                                2 => {
-                                    self.edit_glyph(|p, g| p.rotate_glyph(g, -90.0));
-                                }
-                                _ => {
-                                    self.edit_glyph(|p, g| p.rotate_glyph(g, 90.0));
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().button_padding.x = 6.0;
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            for (lbl, act) in row {
+                                if ui.add_sized([half, 24.0], ghost_pill(lbl, false)).clicked() {
+                                    xform_act = Some(act);
                                 }
                             }
+                        });
+                        if row[0].1 == 0 {
+                            ui.add_space(4.0);
                         }
                     }
-                });
+                } else {
+                    let btn_w = ((ui.available_width() - 12.0) / 4.0).floor().max(48.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().button_padding.x = 6.0;
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        for (lbl, act) in [
+                            ("Flip H", 0u8),
+                            ("Flip V", 1u8),
+                            ("Rot -90°", 2u8),
+                            ("Rot +90°", 3u8),
+                        ] {
+                            if ui
+                                .add_sized([btn_w, 24.0], ghost_pill(lbl, false))
+                                .clicked()
+                            {
+                                xform_act = Some(act);
+                            }
+                        }
+                    });
+                }
+                if let Some(act) = xform_act {
+                    match act {
+                        0 => {
+                            self.edit_glyph(|p, g| p.flip_horizontal(g));
+                        }
+                        1 => {
+                            self.edit_glyph(|p, g| p.flip_vertical(g));
+                        }
+                        2 => {
+                            self.edit_glyph(|p, g| p.rotate_glyph(g, -90.0));
+                        }
+                        _ => {
+                            self.edit_glyph(|p, g| p.rotate_glyph(g, 90.0));
+                        }
+                    }
+                }
                 ui.add_space(5.0);
-                let num_w = 78.0_f32;
-                let apply_w = 56.0_f32;
+                let num_w = if narrow_panel { 66.0_f32 } else { 78.0_f32 };
+                let apply_w = if narrow_panel { 50.0_f32 } else { 56.0_f32 };
                 ui.horizontal(|ui| {
                     let sl = ui.label(RichText::new("Scale").small().color(c_muted()));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        if narrow_panel {
+                            ui.spacing_mut().button_padding.x = 5.0;
+                        }
                         ui.spacing_mut().item_spacing.x = 6.0;
                         if ui
                             .add_sized([apply_w, 23.0], ghost_pill("Apply", false))
@@ -3574,6 +3783,9 @@ impl App {
                 ui.horizontal(|ui| {
                     let sll = ui.label(RichText::new("Slant").small().color(c_muted()));
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                        if narrow_panel {
+                            ui.spacing_mut().button_padding.x = 5.0;
+                        }
                         ui.spacing_mut().item_spacing.x = 6.0;
                         if ui
                             .add_sized([apply_w, 23.0], ghost_pill("Apply", false))
@@ -3595,7 +3807,10 @@ impl App {
                 });
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    let half = ((ui.available_width() - 6.0) / 2.0).max(80.0);
+                    if narrow_panel {
+                        ui.spacing_mut().button_padding.x = 5.0;
+                    }
+                    let half = ((ui.available_width() - 6.0) / 2.0).floor().max(60.0);
                     ui.spacing_mut().item_spacing.x = 6.0;
                     if ui
                         .add_sized([half, 24.0], ghost_pill("Reverse All", false))
@@ -3604,8 +3819,14 @@ impl App {
                     {
                         self.edit_glyph(|p, g| p.reverse_all_contours(g));
                     }
+                    let clean_lbl = if narrow_panel {
+                        "Clean Paths"
+                    } else {
+                        "Clean / Optimize"
+                    };
                     if ui
-                        .add_sized([half, 24.0], ghost_pill("Clean / Optimize", false))
+                        .add_sized([half, 24.0], ghost_pill(clean_lbl, false))
+                        .on_hover_text("Remove redundant and duplicate contour points")
                         .clicked()
                         && let Some(n) = self.edit_glyph(|p, g| p.clean_contours(g))
                     {
@@ -3622,9 +3843,10 @@ impl App {
         // 5. Collapsible Insert Parametric Shape Section (clean disclosure, zero clipped bottom card!)
         let mut shape_open = self.shape_section_open;
         collapsible_section(ui, "Insert Shape", &mut shape_open, |ui| {
-            let num_w = ((ui.available_width() - 56.0) / 2.0).clamp(62.0, 96.0);
+            let num_w = ((ui.available_width() - 62.0) / 2.0).clamp(52.0, 96.0);
             egui::Grid::new("shape-grid")
                 .num_columns(4)
+                .min_col_width(0.0)
                 .spacing([6.0, 5.0])
                 .show(ui, |ui| {
                     for (i, label) in ["X0", "Y0", "X1", "Y1"].iter().enumerate() {
@@ -3643,7 +3865,7 @@ impl App {
             ui.horizontal(|ui| {
                 let l = ui.label(RichText::new("Corner R").small().color(c_muted()));
                 ui.add_sized(
-                    [84.0, 23.0],
+                    [if narrow_panel { 72.0 } else { 84.0 }, 23.0],
                     egui::DragValue::new(&mut self.shape_radius)
                         .range(0.0..=500.0)
                         .speed(1.0)
@@ -3656,7 +3878,10 @@ impl App {
             let [x0, y0, x1, y1] = self.shape;
             let rad = self.shape_radius;
             ui.horizontal(|ui| {
-                let w3 = (ui.available_width() - 10.0) / 3.0;
+                if narrow_panel {
+                    ui.spacing_mut().button_padding.x = 4.0;
+                }
+                let w3 = ((ui.available_width() - 10.0) / 3.0).floor().max(52.0);
                 ui.spacing_mut().item_spacing.x = 5.0;
                 if ui
                     .add_sized([w3, 24.0], ghost_pill("Rect", false))
@@ -3703,11 +3928,16 @@ impl App {
             .map(|(k, v)| (k.to_string(), v.iter().map(|n| n.to_string()).collect()))
             .collect();
 
+        let narrow_panel = ui.available_width() < 268.0;
+
         // 1. Quick-Add Pair Section
         studio_section(ui, "Add Kerning Pair", true, |ui| {
             ui.horizontal(|ui| {
+                if narrow_panel {
+                    ui.spacing_mut().item_spacing.x = 5.0;
+                }
                 let left_lbl = ui.label(
-                    RichText::new(format!("{name} +"))
+                    RichText::new(format!("{} +", truncate(&name, 6)))
                         .monospace()
                         .strong()
                         .color(c_accent()),
@@ -3718,7 +3948,7 @@ impl App {
                     } else {
                         self.kern_right.clone()
                     })
-                    .width(96.0)
+                    .width(if narrow_panel { 76.0 } else { 96.0 })
                     .height(280.0)
                     .show_ui(ui, |ui| {
                         for n in &names {
@@ -3726,7 +3956,7 @@ impl App {
                         }
                     });
                 ui.add_sized(
-                    [72.0, 23.0],
+                    [if narrow_panel { 58.0 } else { 72.0 }, 23.0],
                     egui::DragValue::new(&mut self.kern_value)
                         .range(-2000.0..=2000.0)
                         .speed(1.0)
@@ -3735,19 +3965,34 @@ impl App {
                 .labelled_by(left_lbl.id);
             });
             ui.add_space(5.0);
-            ui.horizontal(|ui| {
+            let mut add_pair_clicked = false;
+            if narrow_panel {
                 if ui
                     .add_enabled(!self.kern_right.is_empty(), primary("+ Add Pair"))
                     .clicked()
                 {
-                    let (r, v) = (self.kern_right.clone(), self.kern_value);
-                    if self.edit_glyph(|p, g| p.set_kerning(g, &r, v)).is_some() {
-                        self.focused_kern_pair = Some((name.clone(), r.clone()));
-                        self.info(Level::Success, format!("Kern {name} · {r} = {v:+.0} u"));
-                    }
+                    add_pair_clicked = true;
                 }
+                ui.add_space(3.0);
                 hint(ui, "Alt+Left/Right nudges focused pair");
-            });
+            } else {
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(!self.kern_right.is_empty(), primary("+ Add Pair"))
+                        .clicked()
+                    {
+                        add_pair_clicked = true;
+                    }
+                    hint(ui, "Alt+Left/Right nudges focused pair");
+                });
+            }
+            if add_pair_clicked {
+                let (r, v) = (self.kern_right.clone(), self.kern_value);
+                if self.edit_glyph(|p, g| p.set_kerning(g, &r, v)).is_some() {
+                    self.focused_kern_pair = Some((name.clone(), r.clone()));
+                    self.info(Level::Success, format!("Kern {name} · {r} = {v:+.0} u"));
+                }
+            }
         });
 
         // 2. Active Glyph Pairs (unified Strike Violet active highlight — zero sky-blue inside violet!)
@@ -3780,8 +4025,14 @@ impl App {
                         .inner_margin(egui::Margin::symmetric(6.0, 3.0))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
-                                let (pair_rect, pair_resp) =
-                                    ui.allocate_exact_size(vec2(84.0, 22.0), Sense::click());
+                                if narrow_panel {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    ui.spacing_mut().button_padding.x = 5.0;
+                                }
+                                let (pair_rect, pair_resp) = ui.allocate_exact_size(
+                                    vec2(if narrow_panel { 58.0 } else { 84.0 }, 22.0),
+                                    Sense::click(),
+                                );
                                 if pair_resp.hovered() && !is_focused {
                                     ui.painter().rect_filled(
                                         pair_rect,
@@ -3843,7 +4094,7 @@ impl App {
                                     let mut val = *v;
                                     let resp = ui
                                         .add_sized(
-                                            [64.0, 21.0],
+                                            [if narrow_panel { 54.0 } else { 64.0 }, 21.0],
                                             egui::DragValue::new(&mut val)
                                                 .range(-2000.0..=2000.0)
                                                 .speed(1.0)
@@ -3864,11 +4115,8 @@ impl App {
                             });
                         });
                 }
-                if let Some((l, r)) = remove
-                    && let Some(p) = self.session.project.as_mut()
-                {
-                    let res = p.remove_kerning(&l, &r);
-                    self.report(res);
+                if let Some((l, r)) = remove {
+                    self.remove_kerning_pair(&l, &r);
                 }
                 if let Some((l, r, v)) = change
                     && let Some(p) = self.session.project.as_mut()
@@ -3888,11 +4136,9 @@ impl App {
             &format!("All Font Pairs ({})", all.len()),
             false,
             |ui| {
-                let filter_resp = ui.add(
-                    egui::TextEdit::singleline(&mut self.kern_filter)
-                        .hint_text("Filter pairs…")
-                        .desired_width(f32::INFINITY),
-                );
+                let filter_w = ui.available_width().max(80.0);
+                let filter_resp =
+                    clipped_text_edit(ui, &mut self.kern_filter, filter_w, "Filter pairs…");
                 filter_resp.widget_info(|| {
                     egui::WidgetInfo::text_edit(
                         true,
@@ -4011,17 +4257,16 @@ impl App {
 
         // 1. Naming & Vertical Metrics (dynamic widths + inline error feedback)
         studio_section(ui, "Family & Vertical Metrics", true, |ui| {
-            let field_w = (ui.available_width() - 96.0).clamp(96.0, 220.0);
+            let field_w = (ui.available_width() - 96.0).clamp(76.0, 220.0);
             let m = self.metrics_buf.as_mut().unwrap();
             let mut edited = false;
             egui::Grid::new("font-info-grid")
                 .num_columns(2)
-                .spacing([10.0, 6.0])
-                .min_col_width(82.0)
+                .spacing([8.0, 6.0])
+                .min_col_width(64.0)
                 .show(ui, |ui| {
                     let l = ui.label(RichText::new("Family").small().color(c_muted()));
-                    if ui
-                        .add(egui::TextEdit::singleline(&mut m.family).desired_width(field_w))
+                    if clipped_text_edit(ui, &mut m.family, field_w, "")
                         .labelled_by(l.id)
                         .changed()
                     {
@@ -4029,8 +4274,7 @@ impl App {
                     }
                     ui.end_row();
                     let l = ui.label(RichText::new("Style").small().color(c_muted()));
-                    if ui
-                        .add(egui::TextEdit::singleline(&mut m.style).desired_width(field_w))
+                    if clipped_text_edit(ui, &mut m.style, field_w, "")
                         .labelled_by(l.id)
                         .changed()
                     {
@@ -4093,17 +4337,16 @@ impl App {
 
         // 2. Copyright & Version Metadata (dynamic widths + Revert button + AccessKit version labels)
         studio_section(ui, "Copyright & Version", false, |ui| {
-            let field_w = (ui.available_width() - 96.0).clamp(96.0, 220.0);
+            let field_w = (ui.available_width() - 96.0).clamp(76.0, 220.0);
             let meta = self.metadata_buf.as_mut().unwrap();
             let mut edited = false;
             egui::Grid::new("meta-grid")
                 .num_columns(2)
-                .spacing([10.0, 6.0])
-                .min_col_width(82.0)
+                .spacing([8.0, 6.0])
+                .min_col_width(64.0)
                 .show(ui, |ui| {
                     let l = ui.label(RichText::new("Designer").small().color(c_muted()));
-                    if ui
-                        .add(egui::TextEdit::singleline(&mut meta.designer).desired_width(field_w))
+                    if clipped_text_edit(ui, &mut meta.designer, field_w, "")
                         .labelled_by(l.id)
                         .changed()
                     {
@@ -4111,8 +4354,7 @@ impl App {
                     }
                     ui.end_row();
                     let l = ui.label(RichText::new("Copyright").small().color(c_muted()));
-                    if ui
-                        .add(egui::TextEdit::singleline(&mut meta.copyright).desired_width(field_w))
+                    if clipped_text_edit(ui, &mut meta.copyright, field_w, "")
                         .labelled_by(l.id)
                         .changed()
                     {
@@ -4484,9 +4726,17 @@ impl App {
                     Stroke::new(1.4_f32, if hov { c_text() } else { c_amber() }),
                 );
                 if self.tool == Tool::Metrics {
+                    let pill =
+                        Rect::from_center_size(pos2(hpos.x, hpos.y + 17.5), vec2(26.0, 14.0));
+                    painter.rect(
+                        pill,
+                        Rounding::same(3.5),
+                        rgba(pal().panel, 236),
+                        Stroke::new(1.0_f32, rgba(pal().amber, 130)),
+                    );
                     painter.text(
-                        pos2(hpos.x, hpos.y + 11.0),
-                        Align2::CENTER_TOP,
+                        pill.center(),
+                        Align2::CENTER_CENTER,
                         lbl,
                         FontId::monospace(9.0),
                         c_amber(),
@@ -5787,7 +6037,7 @@ impl App {
             SpecimenMode::Strip => 138.0,
             SpecimenMode::Waterfall => 206.0,
         };
-        egui::TopBottomPanel::bottom("preview")
+        let preview_resp = egui::TopBottomPanel::bottom("preview")
             .resizable(true)
             .default_height(default_h)
             .height_range(108.0..=340.0)
@@ -5801,11 +6051,24 @@ impl App {
                 // Drawer control header (vector chevron + segmented Strip/Waterfall + segmented Dark/Paper + accessible Track)
                 let avail_w = ui.available_width();
                 let compact_bar = avail_w < 610.0;
+                let ultra_compact = avail_w < 430.0;
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = if compact_bar { 5.0 } else { 7.0 };
+                    ui.spacing_mut().item_spacing.x = if ultra_compact {
+                        4.0
+                    } else if compact_bar {
+                        5.0
+                    } else {
+                        7.0
+                    };
 
                     // Vector chevron collapse button (zero literal "v"!)
-                    let btn_w = if compact_bar { 24.0 } else { 84.0 };
+                    let btn_w = if ultra_compact {
+                        22.0
+                    } else if compact_bar {
+                        24.0
+                    } else {
+                        84.0
+                    };
                     let (col_r, col_resp) =
                         ui.allocate_exact_size(vec2(btn_w, 22.0), Sense::click());
                     let p = ui.painter();
@@ -5858,8 +6121,20 @@ impl App {
                         .inner_margin(egui::Margin::same(2.0))
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            let sw = if compact_bar { 38.0 } else { 44.0 };
-                            let ww = if compact_bar { 56.0 } else { 64.0 };
+                            let sw = if ultra_compact {
+                                34.0
+                            } else if compact_bar {
+                                38.0
+                            } else {
+                                44.0
+                            };
+                            let ww = if ultra_compact {
+                                52.0
+                            } else if compact_bar {
+                                56.0
+                            } else {
+                                64.0
+                            };
                             for (mode, lbl, w) in [
                                 (SpecimenMode::Strip, "Strip", sw),
                                 (SpecimenMode::Waterfall, "Waterfall", ww),
@@ -5918,8 +6193,20 @@ impl App {
                         .inner_margin(egui::Margin::same(2.0))
                         .show(ui, |ui| {
                             ui.spacing_mut().item_spacing.x = 2.0;
-                            let dw = if compact_bar { 35.0 } else { 40.0 };
-                            let pw = if compact_bar { 40.0 } else { 44.0 };
+                            let dw = if ultra_compact {
+                                32.0
+                            } else if compact_bar {
+                                35.0
+                            } else {
+                                40.0
+                            };
+                            let pw = if ultra_compact {
+                                38.0
+                            } else if compact_bar {
+                                40.0
+                            } else {
+                                44.0
+                            };
                             for (dark, lbl, w) in [(true, "Dark", dw), (false, "Paper", pw)] {
                                 let on = self.specimen_dark == dark;
                                 let (r, resp) =
@@ -5989,7 +6276,10 @@ impl App {
                     } else {
                         let track_popup = ui.make_persistent_id("specimen-track-popup");
                         let track_lbl = format!("{:+.0}u", self.tracking);
-                        let (tr, tresp) = ui.allocate_exact_size(vec2(48.0, 22.0), Sense::click());
+                        let (tr, tresp) = ui.allocate_exact_size(
+                            vec2(if ultra_compact { 38.0 } else { 46.0 }, 22.0),
+                            Sense::click(),
+                        );
                         let p = ui.painter();
                         p.rect(
                             tr,
@@ -6046,12 +6336,14 @@ impl App {
                         );
                     }
 
-                    let w = (ui.available_width() - 4.0).max(80.0);
-                    let sample_resp = ui.add(
-                        egui::TextEdit::singleline(&mut self.sample)
-                            .hint_text("Type specimen text…")
-                            .desired_width(w),
-                    );
+                    // Keep sample TextEdit strictly inside the preview panel's right 12px margin at all widths
+                    let w = ui.available_width().max(24.0);
+                    let sample_resp =
+                        clipped_text_edit(ui, &mut self.sample, w, "Type specimen text…");
+                    #[cfg(test)]
+                    {
+                        self.last_sample_edit_rect = Some(sample_resp.rect);
+                    }
                     sample_resp.widget_info(|| {
                         egui::WidgetInfo::text_edit(true, &self.sample, "Specimen preview text")
                     });
@@ -6063,6 +6355,12 @@ impl App {
                     SpecimenMode::Waterfall => self.specimen_waterfall(ui),
                 }
             });
+        #[cfg(test)]
+        {
+            self.last_preview_rect = Some(preview_resp.response.rect);
+        }
+        #[cfg(not(test))]
+        let _ = preview_resp;
     }
 
     /// Returns polarity-matched specimen tokens: `(bg, ink, muted, line, mark, underline)`.
@@ -6137,24 +6435,31 @@ impl App {
                 x += w;
             }
         }
-        let content_w = ((x + 20.0) as f32).clamp(avail.x.max(120.0), 3600.0);
-        let overflows = content_w > avail.x + 2.0;
+        let outer_w = avail.x.max(120.0);
+        let inner_w = (outer_w - 2.0).max(80.0);
+        let inner_h = (height - 2.0).max(52.0);
+        let content_w = ((x + 20.0) as f32).clamp(inner_w, 3600.0);
+        let overflows = content_w > inner_w + 2.0;
         let mut clicked_glyph: Option<String> = None;
 
-        // Horizontal ScrollArea prevents abrupt mid-glyph right-edge clipping
+        // Strict clip to inner_vp (never leaks egui ScrollArea's 3px clip_rect_margin past border!)
         let frame_resp = egui::Frame::none()
             .fill(bg_col)
-            .stroke(Stroke::new(1.0_f32, c_line()))
             .rounding(Rounding::same(8.0))
+            .inner_margin(egui::Margin::same(1.0))
             .show(ui, |ui| {
-                let inner_h = (height - 2.0).max(52.0);
+                ui.set_width(inner_w);
+                let inner_vp =
+                    Rect::from_min_size(ui.next_widget_position(), vec2(inner_w, inner_h));
                 let scroll_out = egui::ScrollArea::horizontal()
                     .id_salt("specimen-strip-scroll")
+                    .max_width(inner_w)
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         let (rect, response) =
                             ui.allocate_exact_size(vec2(content_w, inner_h), Sense::click());
-                        let painter = ui.painter_at(rect);
+                        let strict_clip = inner_vp.intersect(rect).intersect(ui.clip_rect());
+                        let painter = ui.painter().with_clip_rect(strict_clip);
 
                         let key = {
                             use std::hash::{Hash, Hasher};
@@ -6258,31 +6563,37 @@ impl App {
                 scroll_out.state.offset.x
             });
 
-        // Soft right-edge fade cue when horizontal content extends past the viewport
+        let frame_rect = frame_resp.response.rect;
+        let inner_vp = frame_rect.shrink(1.0);
+        #[cfg(test)]
+        {
+            self.last_specimen_frame_rect = Some(frame_rect);
+        }
+
+        // Smooth corner-aware right-edge fade reaching alpha 255 flush against inner_vp.max.x
         if overflows {
-            let vp = frame_resp.response.rect.shrink(1.0);
             let scrolled_x = frame_resp.inner;
-            let remaining = content_w - (scrolled_x + vp.width());
-            if remaining > 4.0 {
-                let fade_w = 28.0_f32.min(vp.width() * 0.2);
-                let p = ui.painter_at(vp);
-                let steps = 7;
-                for i in 0..steps {
-                    let t0 = i as f32 / steps as f32;
-                    let t1 = (i + 1) as f32 / steps as f32;
-                    let alpha = ((t1 * t1) * 235.0) as u8;
-                    let strip = Rect::from_min_max(
-                        pos2(vp.max.x - fade_w * (1.0 - t0), vp.min.y),
-                        pos2(vp.max.x - fade_w * (1.0 - t1), vp.max.y),
-                    );
-                    p.rect_filled(
-                        strip,
-                        0.0,
-                        Color32::from_rgba_unmultiplied(bg_col.r(), bg_col.g(), bg_col.b(), alpha),
-                    );
-                }
+            let remaining = content_w - (scrolled_x + inner_vp.width());
+            if remaining > 2.0 {
+                let fade_w = 36.0_f32.min(inner_vp.width() * 0.22);
+                let p = ui.painter().with_clip_rect(inner_vp);
+                paint_right_edge_fade(
+                    &p,
+                    inner_vp,
+                    inner_vp.min.y,
+                    inner_vp.max.y,
+                    fade_w,
+                    bg_col,
+                    7.0,
+                );
             }
         }
+        // Paint rounded outer border LAST so zero specimen pixels can ever cross or overwrite it
+        ui.painter().rect_stroke(
+            frame_rect,
+            Rounding::same(8.0),
+            Stroke::new(1.0_f32, c_line()),
+        );
 
         if let Some(n) = clicked_glyph {
             self.select_glyph(&n);
@@ -6312,21 +6623,24 @@ impl App {
             .id_salt("waterfall-scroll")
             .auto_shrink(false)
             .show(ui, |ui| {
-                let avail_w = ui.available_width().max(200.0);
+                let avail_w = ui.available_width().max(120.0);
                 let (rect, response) =
                     ui.allocate_exact_size(vec2(avail_w, total_h), Sense::click());
+                #[cfg(test)]
+                {
+                    self.last_specimen_frame_rect = Some(rect);
+                }
+                let inner_vp = rect.shrink(1.0);
                 let painter = ui.painter_at(rect);
-                painter.rect(
-                    rect,
-                    Rounding::same(8.0),
-                    bg_col,
-                    Stroke::new(1.0_f32, c_line()),
-                );
+                painter.rect_filled(rect, Rounding::same(8.0), bg_col);
+                let inner_painter = ui
+                    .painter()
+                    .with_clip_rect(inner_vp.intersect(ui.clip_rect()));
 
                 let label_col_w = 46.0_f64;
                 let mut y_cursor = 6.0_f64;
                 let mut path = BezPath::new();
-                type WaterfallRow = (f64, f64, Vec<(String, f64, f64)>);
+                type WaterfallRow = (f64, f64, f64, Vec<(String, f64, f64)>);
                 let mut row_boxes: Vec<WaterfallRow> = Vec::new();
 
                 if let Some(p) = self.session.project.as_ref() {
@@ -6336,7 +6650,7 @@ impl App {
                         let scale = px_size / em;
                         let baseline_y = y_cursor + (row_h - px_size) * 0.5 + m.ascender * scale;
                         // Specimen-polarity-matched WCAG AA muted label (passes >= 7.9:1 in ALL theme combos!)
-                        painter.text(
+                        inner_painter.text(
                             pos2(
                                 rect.min.x + 10.0,
                                 rect.min.y + (y_cursor + row_h * 0.5) as f32,
@@ -6347,7 +6661,7 @@ impl App {
                             muted_col,
                         );
                         if idx > 0 {
-                            painter.line_segment(
+                            inner_painter.line_segment(
                                 [
                                     pos2(rect.min.x + 8.0, rect.min.y + y_cursor as f32),
                                     pos2(rect.max.x - 8.0, rect.min.y + y_cursor as f32),
@@ -6376,7 +6690,7 @@ impl App {
                             boxes.push((n.clone(), x, w));
                             x += w;
                         }
-                        row_boxes.push((y_cursor, y_cursor + row_h, boxes));
+                        row_boxes.push((y_cursor, y_cursor + row_h, x, boxes));
                         y_cursor += row_h;
                     }
                 }
@@ -6423,13 +6737,30 @@ impl App {
                     }
                 }
                 if let Some((_, tex)) = &self.waterfall_tex {
-                    painter.image(
+                    inner_painter.image(
                         tex.id(),
                         rect,
                         Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
                         Color32::WHITE,
                     );
                 }
+
+                // Soft right-edge fade on overflowing waterfall rows so large sizes fade cleanly instead of slicing digits
+                let fade_w = 36.0_f32.min(inner_vp.width() * 0.18);
+                for (y0, y1, end_x, _) in &row_boxes {
+                    if *end_x > avail_w as f64 - 12.0 {
+                        paint_right_edge_fade(
+                            &inner_painter,
+                            inner_vp,
+                            rect.min.y + *y0 as f32 + 1.0,
+                            rect.min.y + *y1 as f32 - 1.0,
+                            fade_w,
+                            bg_col,
+                            7.0,
+                        );
+                    }
+                }
+                painter.rect_stroke(rect, Rounding::same(8.0), Stroke::new(1.0_f32, c_line()));
 
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
@@ -6446,8 +6777,9 @@ impl App {
                 {
                     let lx = (pos.x - rect.min.x) as f64;
                     let ly = (pos.y - rect.min.y) as f64;
-                    if let Some((_, _, boxes)) =
-                        row_boxes.iter().find(|(y0, y1, _)| ly >= *y0 && ly < *y1)
+                    if let Some((_, _, _, boxes)) = row_boxes
+                        .iter()
+                        .find(|(y0, y1, _, _)| ly >= *y0 && ly < *y1)
                         && let Some((n, _, _)) =
                             boxes.iter().find(|(_, bx, w)| lx >= *bx && lx < bx + w)
                     {
@@ -6508,6 +6840,19 @@ impl App {
                                 .monospace()
                                 .color(c_muted()),
                             );
+                            // Surface document name & unsaved dot in status bar when top bar pill is hidden (<940px)
+                            if ctx.screen_rect().width() < 940.0 {
+                                ui.label(RichText::new("·").small().color(c_muted()));
+                                let m = p.metrics();
+                                ui.label(
+                                    semibold_text(truncate(&m.family, 14), 11.0).color(c_text()),
+                                );
+                                if self.session.has_unsaved() {
+                                    let (dot, _) =
+                                        ui.allocate_exact_size(vec2(7.0, 7.0), Sense::hover());
+                                    ui.painter().circle_filled(dot.center(), 3.2, c_amber());
+                                }
+                            }
                         }
                         if self.export_rx.is_some() {
                             ui.spinner();
@@ -6816,7 +7161,8 @@ impl App {
             ui.set_width(390.0);
             match &dialog {
                 Dialog::Discard(action) => {
-                    ui.label(RichText::new("Unsaved changes").heading().strong());
+                    ui.label(semibold_text("Unsaved changes", 15.0).color(c_text()));
+                    ui.add_space(4.0);
                     ui.label("This font has edits that are not saved yet.");
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
@@ -6918,7 +7264,8 @@ impl App {
                     });
                 }
                 Dialog::Recovery(path, problem) => {
-                    ui.label(RichText::new("Interrupted save found").heading().strong());
+                    ui.label(semibold_text("Interrupted save found", 15.0).color(c_text()));
+                    ui.add_space(4.0);
                     ui.label(format!("{problem}."));
                     hint(
                         ui,
@@ -6928,6 +7275,9 @@ impl App {
                     ui.horizontal(|ui| {
                         if ui.add(primary("Recover and open")).clicked() {
                             if self.session.recover_and_open(path) == OpenOutcome::Opened {
+                                if let Some(root) = self.project().map(|p| p.root().to_path_buf()) {
+                                    self.record_recent(&root);
+                                }
                                 self.select_default();
                             }
                             keep = false;
@@ -6938,18 +7288,25 @@ impl App {
                     });
                 }
                 Dialog::Autosave(path) => {
-                    ui.label(RichText::new("Restore unsaved edits?").heading().strong());
+                    ui.label(semibold_text("Restore unsaved edits?", 15.0).color(c_text()));
+                    ui.add_space(4.0);
                     ui.label("FontStrike found autosaved edits from an earlier session.");
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui.add(primary("Restore edits")).clicked() {
                             if self.session.resolve_autosave(path, true) == OpenOutcome::Opened {
+                                if let Some(root) = self.project().map(|p| p.root().to_path_buf()) {
+                                    self.record_recent(&root);
+                                }
                                 self.select_default();
                             }
                             keep = false;
                         }
                         if ui.button("Discard them").clicked() {
                             if self.session.resolve_autosave(path, false) == OpenOutcome::Opened {
+                                if let Some(root) = self.project().map(|p| p.root().to_path_buf()) {
+                                    self.record_recent(&root);
+                                }
                                 self.select_default();
                             }
                             keep = false;
@@ -7053,7 +7410,8 @@ impl App {
                     });
                 }
                 Dialog::DeleteGlyph(name) => {
-                    ui.label(RichText::new(format!("Delete {name}?")).heading().strong());
+                    ui.label(semibold_text(format!("Delete {name}?"), 15.0).color(c_text()));
+                    ui.add_space(4.0);
                     ui.label("Its kerning pairs and group memberships are removed too. Undo restores everything.");
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -7172,6 +7530,7 @@ impl App {
     fn render_ui(&mut self, ctx: &egui::Context) {
         self.frames += 1;
         self.style(ctx);
+        self.sync_window_title(ctx);
         self.capture(ctx);
         self.poll_export(ctx);
         if self.dialog.is_none() && !self.about {
@@ -8035,5 +8394,133 @@ mod desktop_e2e_tests {
         );
         assert!(app.project().is_some());
         assert!(app.session.has_unsaved());
+    }
+
+    #[test]
+    fn narrow_and_min_viewport_layout_bounds_prevent_inspector_and_specimen_overflow() {
+        let dir = temp_dir("layout-bounds");
+        let root = dir.join("StrikeSans.ufo");
+        let _ = fontstrike::demo::build(&root).unwrap();
+
+        for size in [[1000.0_f32, 680.0], [900.0, 600.0]] {
+            for tab in [
+                InspectorTab::Glyph,
+                InspectorTab::Kerning,
+                InspectorTab::FontInfo,
+            ] {
+                for mode in [SpecimenMode::Strip, SpecimenMode::Waterfall] {
+                    // Fresh context per viewport so SidePanel remembers exact narrow default_width
+                    let ctx = new_test_ctx();
+                    let proj = FontProject::open(&root).unwrap();
+                    let mut app = App::new(Some(proj), None, Some("A".into()));
+                    app.fonts_loaded = true;
+                    app.inspector_tab = tab;
+                    app.specimen_mode = mode;
+                    app.transforms_open = true;
+                    app.shape_section_open = true;
+                    app.selection.insert(PointId {
+                        contour: 0,
+                        point: 0,
+                    });
+                    for _ in 0..4 {
+                        run_frame(&ctx, &mut app, size, vec![], Modifiers::NONE);
+                    }
+                    let insp = app
+                        .last_inspector_rect
+                        .expect("inspector rect must be recorded");
+                    let prev = app
+                        .last_preview_rect
+                        .expect("preview panel rect must be recorded");
+                    let spec = app
+                        .last_specimen_frame_rect
+                        .expect("specimen frame rect must be recorded");
+                    let edit = app
+                        .last_sample_edit_rect
+                        .expect("sample TextEdit rect must be recorded");
+
+                    assert!(
+                        insp.width() <= 264.0,
+                        "size={size:?} tab={tab:?} mode={mode:?}: inspector overflowed narrow width (got {:.1}px > 264.0px)",
+                        insp.width()
+                    );
+                    assert!(
+                        spec.max.x <= prev.max.x - 10.0,
+                        "size={size:?} tab={tab:?} mode={mode:?}: specimen frame max.x ({:.1}) violated 10px right margin inside preview ({:.1})",
+                        spec.max.x,
+                        prev.max.x
+                    );
+                    assert!(
+                        edit.max.x <= prev.max.x - 10.0,
+                        "size={size:?} tab={tab:?} mode={mode:?}: sample TextEdit max.x ({:.1}) violated 10px right margin inside preview ({:.1})",
+                        edit.max.x,
+                        prev.max.x
+                    );
+                    assert!(
+                        prev.max.x <= insp.min.x + 1.0,
+                        "size={size:?} tab={tab:?} mode={mode:?}: preview ({prev:?}) overlapped inspector ({insp:?}); spec={spec:?} edit={edit:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn kerning_delete_clears_focus_empty_filter_visible_and_window_title_syncs() {
+        let dir = temp_dir("polish-regressions");
+        let root = dir.join("StrikeSans.ufo");
+        let proj = fontstrike::demo::build(&root).unwrap();
+
+        let ctx = new_test_ctx();
+        let mut app = App::new(Some(proj), None, Some("A".into()));
+        app.fonts_loaded = true;
+        app.inspector_tab = InspectorTab::Kerning;
+        run_frame(&ctx, &mut app, [1440.0, 900.0], vec![], Modifiers::NONE);
+
+        // 1. Dynamic OS window title syncs on open -> dirty edit -> save -> close
+        assert_eq!(app.last_window_title, "Strike Sans Regular — FontStrike");
+
+        // 2. Deleting focused kerning pair clears focused_kern_pair so Alt+Left cannot recreate it
+        app.select_glyph_for_pair("A", ("A".into(), "V".into()));
+        assert_eq!(app.focused_kern_pair, Some(("A".into(), "V".into())));
+        app.remove_kerning_pair("A", "V");
+        assert_eq!(
+            app.focused_kern_pair, None,
+            "deleting focused kerning pair must clear focus"
+        );
+        assert!(app.project().unwrap().kerning("A", "V").is_none());
+        run_frame(
+            &ctx,
+            &mut app,
+            [1440.0, 900.0],
+            key_press(Key::ArrowLeft, Modifiers::ALT),
+            Modifiers::ALT,
+        );
+        assert!(
+            app.project().unwrap().kerning("A", "V").is_none(),
+            "Alt+Left after deleting focused pair must NOT recreate it"
+        );
+        assert_eq!(app.last_window_title, "*Strike Sans Regular — FontStrike");
+
+        // Save clears dirty '*' prefix in window title
+        app.save();
+        run_frame(&ctx, &mut app, [1440.0, 900.0], vec![], Modifiers::NONE);
+        assert_eq!(app.last_window_title, "Strike Sans Regular — FontStrike");
+
+        // 3. Empty glyph browser filter renders visible Clear filter button inside glyph panel
+        app.filter = "zzzz-nonexistent".into();
+        run_frame(&ctx, &mut app, [1000.0, 680.0], vec![], Modifiers::NONE);
+        let gp = app.last_glyph_panel_rect.expect("glyph panel rect");
+        let cf = app
+            .last_clear_filter_rect
+            .expect("empty filter state must render Clear filter button");
+        assert!(
+            cf.max.y <= gp.max.y && cf.min.y >= gp.min.y,
+            "Clear filter button ({cf:?}) must render inside visible glyph panel ({gp:?}), not clipped below ScrollArea"
+        );
+
+        // 4. Close resets OS window title back to plain "FontStrike"
+        app.request(Pending::Close);
+        run_frame(&ctx, &mut app, [1440.0, 900.0], vec![], Modifiers::NONE);
+        assert_eq!(app.last_window_title, "FontStrike");
     }
 }

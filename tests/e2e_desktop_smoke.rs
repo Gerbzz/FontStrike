@@ -50,6 +50,32 @@ fn avg_luma(img: &DecodedPng) -> f64 {
     sum / count.max(1.0)
 }
 
+fn pixel_rgb(img: &DecodedPng, x: u32, y: u32) -> (u8, u8, u8) {
+    let i = ((y * img.width + x) * 4) as usize;
+    (img.rgba[i], img.rgba[i + 1], img.rgba[i + 2])
+}
+
+/// Asserts that every pixel inside `(x0..x1, y0..y1)` matches the expected dark panel background
+/// without bright specimen glyph ink bleeding past the right border.
+fn assert_no_bright_bleed_in_rect(
+    img: &DecodedPng,
+    label: &str,
+    x0: u32,
+    x1: u32,
+    y0: u32,
+    y1: u32,
+) {
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let (r, g, b) = pixel_rgb(img, x, y);
+            assert!(
+                r < 65 && g < 65 && b < 80,
+                "{label}: detected specimen ink bleed outside strip right border at ({x},{y}) = RGB({r},{g},{b})"
+            );
+        }
+    }
+}
+
 fn luma_stddev(img: &DecodedPng) -> f64 {
     let mean = avg_luma(img);
     let mut acc = 0.0;
@@ -230,6 +256,8 @@ fn desktop_binary_editor_waterfall_kerning_about_and_min_viewport_captures() {
         wf.rgba, kern.rgba,
         "Waterfall and Kerning captures must render distinct screens"
     );
+    // Pixel-verify zero paper/ink bleed into the 12px dark panel right margin outside the strip border (x=1122..1130)
+    assert_no_bright_bleed_in_rect(&kern, "1440x900 paper strip", 1122, 1130, 795, 862);
 
     // 3. Minimum viewport (900x600) responsive layout capture
     let min_png = dir.join("editor-min-900x600.png");
@@ -256,6 +284,8 @@ fn desktop_binary_editor_waterfall_kerning_about_and_min_viewport_captures() {
         luma_stddev(&min_vp) > 15.0,
         "min viewport capture looks blank"
     );
+    // At 900x600, Inspector stays at 258px (x=642..900) and Specimen Strip preserves its intact 12px right margin (x=632..640)
+    assert_no_bright_bleed_in_rect(&min_vp, "900x600 dark strip", 632, 640, 490, 560);
 
     // 4. About dialog capture
     let about_png = dir.join("about.png");
