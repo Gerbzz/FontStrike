@@ -530,6 +530,16 @@ impl FontProject {
         self.font.default_layer().name().to_string()
     }
 
+    /// Number of glyphs in the default layer (O(1), zero allocation).
+    pub fn glyph_count(&self) -> usize {
+        self.font.default_layer().len()
+    }
+
+    /// Number of direct kerning pairs in the font (zero allocation).
+    pub fn kerning_count(&self) -> usize {
+        self.font.kerning.values().map(|r| r.len()).sum()
+    }
+
     /// Glyph names in `public.glyphOrder` order, then the rest alphabetically.
     pub fn glyph_names(&self) -> Vec<String> {
         let layer = self.font.default_layer();
@@ -1199,6 +1209,20 @@ impl FontProject {
             Ok(())
         })?;
         Ok(index)
+    }
+
+    /// Appends multiple contours as one undoable step (e.g. Paste Contours).
+    pub fn add_contours(&mut self, glyph_name: &str, contours: Vec<Contour>) -> Result<()> {
+        if contours.is_empty() {
+            return Ok(());
+        }
+        for c in &contours {
+            outline::check_coords(c.points.iter().map(|p| (p.x, p.y)))?;
+        }
+        self.glyph_edit(glyph_name, "Paste contours", |g| {
+            g.contours.extend(contours);
+            Ok(())
+        })
     }
 
     pub fn add_rectangle(

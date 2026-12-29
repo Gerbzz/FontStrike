@@ -119,14 +119,26 @@ pub struct Palette {
     /// Kerned text preview strip (light specimen paper).
     pub paper: Rgb,
     pub ink: Rgb,
+    /// Muted size/metadata labels on light specimen paper.
+    pub paper_muted: Rgb,
+    /// Subtle row divider lines on light specimen paper.
+    pub paper_line: Rgb,
     /// Dark specimen paper surface and ink.
     pub specimen_dark: Rgb,
     pub specimen_dark_ink: Rgb,
-    /// Kerning value labels and the selected-glyph underline in the strip.
+    /// Muted size/metadata labels on dark specimen paper.
+    pub specimen_dark_muted: Rgb,
+    /// Subtle row divider lines on dark specimen paper.
+    pub specimen_dark_line: Rgb,
+    /// Kerning value labels on dark specimen paper.
+    pub specimen_dark_mark: Rgb,
+    /// Underline marking the selected glyph on dark specimen paper.
+    pub specimen_dark_underline: Rgb,
+    /// Kerning value labels on light specimen paper.
     pub paper_mark: Rgb,
-    /// Underline marking the selected glyph in the strip.
+    /// Underline marking the selected glyph on light specimen paper.
     pub paper_underline: Rgb,
-    /// Light plate behind the PWDS logo (dark artwork).
+    /// Light plate behind dark artwork when needed.
     pub badge: Rgb,
 }
 
@@ -143,11 +155,11 @@ pub const DARK: Palette = Palette {
     hover_stroke: (102, 118, 150),
     field: (10, 13, 19),
     line: (38, 45, 62),
-    guide: (54, 65, 89),
-    grid_minor: (20, 25, 36),
-    grid_major: (30, 38, 54),
+    guide: (56, 68, 94),
+    grid_minor: (19, 24, 35),
+    grid_major: (29, 36, 52),
     text: (238, 241, 248),
-    muted: (154, 166, 192),
+    muted: (162, 174, 200),
     accent: (192, 132, 252),
     accent_fill: (147, 51, 234),
     on_accent: (255, 255, 255),
@@ -164,13 +176,19 @@ pub const DARK: Palette = Palette {
     em_box: (18, 23, 33),
     glyph_fill: (44, 51, 70),
     tile: (22, 27, 39),
-    tile_selected: (46, 33, 72),
+    tile_selected: (40, 31, 64),
     paper: (246, 244, 239),
     ink: (20, 22, 28),
+    paper_muted: (72, 76, 88),
+    paper_line: (216, 213, 206),
     specimen_dark: (12, 15, 22),
     specimen_dark_ink: (240, 243, 250),
-    paper_mark: (124, 34, 206),
-    paper_underline: (147, 51, 234),
+    specimen_dark_muted: (162, 174, 200),
+    specimen_dark_line: (36, 44, 62),
+    specimen_dark_mark: (251, 168, 76),
+    specimen_dark_underline: (192, 132, 252),
+    paper_mark: (118, 32, 202),
+    paper_underline: (118, 32, 202),
     badge: (242, 241, 238),
 };
 
@@ -184,16 +202,16 @@ pub const LIGHT: Palette = Palette {
     raised: (232, 236, 244),
     hovered: (221, 226, 237),
     pressed: (208, 215, 229),
-    hover_stroke: (138, 146, 166),
+    hover_stroke: (132, 140, 160),
     field: (255, 255, 255),
-    line: (212, 218, 230),
-    guide: (190, 198, 214),
+    line: (210, 216, 228),
+    guide: (186, 194, 212),
     grid_minor: (238, 241, 248),
     grid_major: (222, 228, 240),
     text: (20, 24, 34),
-    muted: (80, 88, 108),
-    accent: (124, 34, 206),
-    accent_fill: (124, 34, 206),
+    muted: (68, 76, 94),
+    accent: (112, 28, 194),
+    accent_fill: (118, 32, 202),
     on_accent: (255, 255, 255),
     accent_dim: (182, 92, 16),
     amber: (176, 82, 10),
@@ -211,10 +229,16 @@ pub const LIGHT: Palette = Palette {
     tile_selected: (238, 228, 253),
     paper: (255, 254, 252),
     ink: (20, 24, 34),
+    paper_muted: (72, 76, 88),
+    paper_line: (220, 217, 210),
     specimen_dark: (16, 20, 29),
     specimen_dark_ink: (240, 243, 250),
-    paper_mark: (124, 34, 206),
-    paper_underline: (147, 51, 234),
+    specimen_dark_muted: (162, 174, 200),
+    specimen_dark_line: (38, 46, 65),
+    specimen_dark_mark: (251, 168, 76),
+    specimen_dark_underline: (192, 132, 252),
+    paper_mark: (118, 32, 202),
+    paper_underline: (118, 32, 202),
     badge: (242, 241, 238),
 };
 
@@ -249,8 +273,11 @@ pub fn contrast(a: Rgb, b: Rgb) -> f64 {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub theme: ThemePref,
+    pub recent: Vec<PathBuf>,
     other: Vec<String>,
 }
+
+const MAX_RECENT: usize = 6;
 
 impl Settings {
     /// Reads settings. A missing, unreadable, or malformed file yields the
@@ -267,11 +294,29 @@ impl Settings {
                         s.theme = t;
                     }
                 }
+                Some((k, v)) if k.trim().eq_ignore_ascii_case("recent") => {
+                    let trimmed = v.trim();
+                    if !trimmed.is_empty() && s.recent.len() < MAX_RECENT {
+                        let pb = PathBuf::from(trimmed);
+                        if !s.recent.contains(&pb) {
+                            s.recent.push(pb);
+                        }
+                    }
+                }
                 _ if line.trim().is_empty() => {}
                 _ => s.other.push(line.to_string()),
             }
         }
         s
+    }
+
+    /// Inserts `project_path` at the front of the recent projects list,
+    /// deduplicating and trimming to [`MAX_RECENT`].
+    pub fn record_recent(&mut self, project_path: &Path) {
+        let normalized = project_path.to_path_buf();
+        self.recent.retain(|p| p != &normalized);
+        self.recent.insert(0, normalized);
+        self.recent.truncate(MAX_RECENT);
     }
 
     /// Writes settings atomically (temporary file, then rename).
@@ -283,6 +328,12 @@ impl Settings {
         }
         let mut text = String::from("# FontStrike settings\n");
         text.push_str(&format!("theme = {}\n", self.theme.key()));
+        for p in self.recent.iter().take(MAX_RECENT) {
+            let line = p.display().to_string();
+            if !line.contains('\n') && !line.contains('\r') {
+                text.push_str(&format!("recent = {line}\n"));
+            }
+        }
         for line in self
             .other
             .iter()
@@ -500,8 +551,13 @@ mod tests {
                 ("muted/panel", p.muted, p.panel),
                 ("muted/surface", p.muted, p.surface),
                 ("muted/canvas", p.muted, p.canvas),
+                ("muted/rail", p.muted, p.rail),
+                ("muted/raised", p.muted, p.raised),
+                ("muted/tile", p.muted, p.tile),
+                ("muted/tile_selected", p.muted, p.tile_selected),
                 ("accent/panel", p.accent, p.panel),
                 ("accent/canvas", p.accent, p.canvas),
+                ("accent/tile_selected", p.accent, p.tile_selected),
                 ("amber/panel", p.amber, p.panel),
                 ("on_accent/accent_fill", p.on_accent, p.accent_fill),
                 ("on_danger/danger_fill", p.on_danger, p.danger_fill),
@@ -509,12 +565,29 @@ mod tests {
                 ("warn/panel", p.warn, p.panel),
                 ("danger/panel", p.danger, p.panel),
                 ("ink/paper", p.ink, p.paper),
+                ("paper_muted/paper", p.paper_muted, p.paper),
+                ("paper_mark/paper", p.paper_mark, p.paper),
+                ("paper_underline/paper", p.paper_underline, p.paper),
                 (
                     "specimen_dark_ink/specimen_dark",
                     p.specimen_dark_ink,
                     p.specimen_dark,
                 ),
-                ("paper_mark/paper", p.paper_mark, p.paper),
+                (
+                    "specimen_dark_muted/specimen_dark",
+                    p.specimen_dark_muted,
+                    p.specimen_dark,
+                ),
+                (
+                    "specimen_dark_mark/specimen_dark",
+                    p.specimen_dark_mark,
+                    p.specimen_dark,
+                ),
+                (
+                    "specimen_dark_underline/specimen_dark",
+                    p.specimen_dark_underline,
+                    p.specimen_dark,
+                ),
                 ("text/tile_selected", p.text, p.tile_selected),
             ];
             for (what, a, b) in text_pairs {
@@ -528,12 +601,40 @@ mod tests {
                 ("component/canvas", p.component, p.canvas),
                 ("glyph outline/fill", p.accent, p.glyph_fill),
                 ("baseline/canvas", p.accent_dim, p.canvas),
+                ("paper_underline/paper ui", p.paper_underline, p.paper),
+                (
+                    "specimen_dark_underline/specimen_dark ui",
+                    p.specimen_dark_underline,
+                    p.specimen_dark,
+                ),
             ];
             for (what, a, b) in ui_pairs {
                 let c = contrast(a, b);
                 assert!(c >= 3.0, "{name} {what}: {c:.2} < 3.0");
             }
         }
+    }
+
+    #[test]
+    fn recent_projects_persist_and_deduplicate() {
+        let dir = std::env::temp_dir().join(format!("fontstrike-recent-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("settings.ini");
+        let mut s = Settings::default();
+        s.record_recent(Path::new("C:/Fonts/Alpha.ufo"));
+        s.record_recent(Path::new("C:/Fonts/Beta.ufo"));
+        s.record_recent(Path::new("C:/Fonts/Alpha.ufo"));
+        assert_eq!(
+            s.recent,
+            vec![
+                PathBuf::from("C:/Fonts/Alpha.ufo"),
+                PathBuf::from("C:/Fonts/Beta.ufo")
+            ]
+        );
+        s.save(&path).unwrap();
+        let reloaded = Settings::load(&path);
+        assert_eq!(reloaded.recent, s.recent);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

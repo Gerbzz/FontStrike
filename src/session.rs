@@ -181,8 +181,9 @@ impl Session {
                     },
                     if notes > 0 {
                         format!(
-                            "Opened {} with {notes} source notes (see Source notes)",
-                            display_name(path)
+                            "Opened {} with {notes} diagnostic {} (see Font Info → Diagnostics)",
+                            display_name(path),
+                            if notes == 1 { "note" } else { "notes" }
                         )
                     } else {
                         format!("Opened {}", display_name(path))

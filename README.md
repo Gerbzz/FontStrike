@@ -38,7 +38,7 @@
 3. Use the left vertical studio tool rail — **Select** (<kbd>V</kbd>), **Cubic Bézier Pen** (<kbd>P</kbd>, click-drag to pull handles), **Knife Split** (<kbd>K</kbd>), **Rectangle / Ellipse** (<kbd>R</kbd>/<kbd>O</kbd>), **Metrics** (<kbd>M</kbd>), and **Hand** (<kbd>H</kbd>) — plus one-click contour transforms (`Flip H/V`, `Rotate`, `Scale`, `Slant/Italic`, `Center`, `Clean`) in the tabbed inspector.
 4. Press <kbd>Ctrl+S</kbd> for a staged, reload-verified, journalled UFO 3 save (preserving unmodelled UFO data byte-for-byte) and <kbd>Ctrl+E</kbd> (<kbd>Cmd+E</kbd> on macOS) to compile and verify a `.ttf` export with **fontc**, **ttf-parser**, and **rustybuzz**.
 
-> **v0.2.0 Pure-Rust Studio Release:** Full-alphabet `Strike Sans` showcase, pure-Rust `.ttf`/`.otf` import (metrics, cmap, cubic contours, GPOS/`kern` kerning), click-drag cubic Bézier Pen, Knife segment splitter, contour transforms, multi-size specimen waterfall, and Obsidian Dark / Daylight Light WCAG AA themes verified across 15 test suites (66 tests). See [Status and limits](#status-and-limits).
+> **v0.2.0 Pure-Rust Studio Release:** Full-alphabet `Strike Sans` showcase, pure-Rust `.ttf`/`.otf` import (metrics, cmap, cubic contours, GPOS/`kern` kerning), click-drag cubic Bézier Pen, Knife segment splitter, contour transforms, multi-size specimen waterfall, bundled Inter & JetBrains Mono studio typography, and Obsidian Dark / Daylight Light WCAG AA themes verified across 16 test suites (75 tests, including automated desktop GUI E2E smoke tests). See [Status and limits](#status-and-limits).
 
 ## Inside the workspace
 
@@ -164,9 +164,9 @@ Compare the digest against `FontStrike-windows-x64.zip.sha256` or `SHA256SUMS.tx
 
 | Platform (CI runner) | Status | Tests (`cargo test --locked --features desktop`) | Notes |
 | --- | --- | --- | --- |
-| Windows x86-64 (`windows-latest`) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Release ZIP (`FontStrike.exe`, `fontstrike-cli.exe`); hosted runner lacks OpenGL 2.0 for `--capture` |
-| Linux x86-64 (`ubuntu-latest`, X11/Xvfb) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Dark/Light frames captured under `xvfb-run`; exports checked with `fontTools`, `ttx`, and OTS |
-| macOS arm64 (`macos-latest`) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Dark/Light frames captured; Cmd shortcuts active |
+| Windows x86-64 (`windows-latest`) | **Supported** (CI-built & tested) | 75 passed, 0 failed (16 suites) | Release ZIP (`FontStrike.exe`, `fontstrike-cli.exe`); interactive GUI E2E suite runs everywhere + GPU `--capture` verification on desktop hosts |
+| Linux x86-64 (`ubuntu-latest`, X11/Xvfb) | **Supported** (CI-built & tested) | 75 passed, 0 failed (16 suites) | Dark/Light frames captured under `xvfb-run`; exports checked with `fontTools`, `ttx`, and OTS |
+| macOS arm64 (`macos-latest`) | **Supported** (CI-built & tested) | 75 passed, 0 failed (16 suites) | Dark/Light frames captured; Cmd shortcuts active |
 
 </details>
 

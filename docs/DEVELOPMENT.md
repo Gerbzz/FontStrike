@@ -49,6 +49,11 @@ Desktop flags (used for QA captures):
 --project PATH.ufo       open a UFO
 --select GLYPH           select a glyph
 --point C:P              select contour C, point P
+--tab glyph|kerning|info open a specific inspector tab
+--tool select|pen|knife|rect|ellipse|metrics|hand  activate a studio tool
+--focus-pair L:R         focus a specific kerning pair
+--drawer strip|waterfall|collapsed  configure specimen drawer
+--paper dark|light       override specimen paper polarity
 --about                  open the About dialog
 --size WxH               window size (minimum 900x600)
 --theme dark|light|system  use this theme for this run only (not saved)
@@ -73,6 +78,7 @@ fontstrike recover FONT.ufo
 
 | File | Covers |
 | --- | --- |
+| `tests/e2e_desktop_smoke.rs` & desktop unit E2E | Real `fontstrike-desktop` binary launches & PNG capture pixel/dimension verification (Splash Dark/Light, Waterfall, Kerning cross-polarity, About, 900x600 min viewport) plus interactive `egui::Context` GUI flows (Select+Shift drag, Cubic Pen, Knife, Rect/Rounded Rect, Ellipse, LSB/RSB guides, All Font Pairs secondary-pair focus & Alt+Arrow nudge, async TTF export, TTF import→save→reopen, AccessKit & modal Esc / unsaved guard). |
 | `tests/editing.rs` | Undo and redo of each of 20 edit types, save and reopen after each; gestures and cancelled gestures; point semantics; side bearings; refused invalid edits. |
 | `tests/preservation.rs` | A hand-written rich UFO (extra layer, features, groups, data, unknown files and keys, components, anchors, guidelines, identifiers, qcurves) edited and saved with everything else intact; byte-identical re-save; group kerning; rename across layers; UFO 2 upgrade; external-change refusal. |
 | `tests/corrupt.rs` | Missing or garbage metainfo, format 4, malformed and unknown-element glif, missing glif, truncated plist, wrong value types, `.ufoz`, missing folder; all refused without changing a byte. Failed open keeps the current document. |
