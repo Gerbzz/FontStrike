@@ -10,38 +10,45 @@ window.STRIKE_SITE_DATA = {
   "captures": [
     {
       "id": "fontstrike-desktop",
-      "title": "Editing the A glyph in Dark-Studio",
-      "description": "Glyph grid, counter outline on metric guides, advance width and kerning pairs, and a live kerned sample strip rendered directly from the UFO model.",
+      "title": "Obsidian Dark-Studio & Multi-Size Waterfall",
+      "description": "Vertical pro tool rail, category-filtered 76-glyph Strike Sans browser, cubic Bézier handles on glyph S, frosted glass canvas HUD, contour transforms, and 16–72 px live waterfall.",
       "still": "assets/fontstrike-editor-a.png",
-      "alt": "FontStrike editing glyph A in dark theme with metric guides, inspector, and live kerned preview"
+      "alt": "FontStrike v0.2.0 Obsidian Dark-Studio editing glyph S with vertical tool rail, full Latin glyph grid, Bezier handles, and multi-size waterfall"
     },
     {
       "id": "fontstrike-outline",
-      "title": "Smooth cubic handles on the o glyph",
-      "description": "Select a smooth on-curve point to inspect its exact X/Y coordinates, drag cubic Bezier handles, straighten incoming segments, or reverse contour direction.",
+      "title": "Cubic Bézier Handles & Winding Arrows on G",
+      "description": "Inspect smooth nodes, diamond control handles, directional contour-start arrows, and click-drag cubic Pen or Knife (K) segment splits with live coordinate readouts.",
       "still": "assets/fontstrike-bezier-o.png",
-      "alt": "FontStrike editing glyph o with a smooth point selected, cubic Bezier handles, and contour controls"
+      "alt": "FontStrike v0.2.0 editing curved glyph G with smooth cubic Bezier handles, diamond off-curve arms, and frosted canvas HUD"
+    },
+    {
+      "id": "fontstrike-kerning",
+      "title": "Metrics Focus, Draggable Guides & Kerning Tab",
+      "description": "Switch to Metrics (M) to drag LSB/RSB bearing handles directly on canvas, nudge kerning pairs with Alt+Left/Right, and inspect clickable kerned preview strips.",
+      "still": "assets/fontstrike-kerning.png",
+      "alt": "FontStrike v0.2.0 Metrics mode editing glyph A with amber LSB/RSB guides, Kerning tab, and live kerned preview strip"
     },
     {
       "id": "fontstrike-theme",
-      "title": "WCAG AA warm Light studio theme",
-      "description": "Switch instantly between Dark, Light, and System themes under View -> Theme. Both palettes are unit-tested against WCAG AA contrast thresholds.",
+      "title": "WCAG AA Architectural Daylight Light-Studio",
+      "description": "Switch instantly between Obsidian Dark, Daylight Light, and OS System themes. Both palettes pass automated WCAG 2.x AA contrast proofs across 26 color pairs.",
       "still": "assets/fontstrike-light-a.png",
-      "alt": "FontStrike in warm Light theme displaying glyph A with metric guides and high-contrast outline"
+      "alt": "FontStrike v0.2.0 in Daylight Light-Studio theme editing glyph S with paper waterfall and category-filtered glyph browser"
     },
     {
-      "id": "fontstrike-raster",
-      "title": "Live 4x supersampled kerned preview",
-      "description": "Every glyph edit and kerning adjustment updates the anti-aliased non-zero-winding preview strip immediately; click any glyph in the strip to jump to it.",
-      "still": "assets/fontstrike-light-o.png",
-      "alt": "FontStrike Light theme showing glyph o, smooth Bezier handles, and kerned preview strip"
+      "id": "fontstrike-splash",
+      "title": "Pure-Rust Studio Start Card & TTF/OTF Import",
+      "description": "Open the 76-glyph Strike Sans showcase, create a UFO 3 project, open any .ufo folder, or import any .ttf / .otf font directly into an editable UFO source.",
+      "still": "assets/fontstrike-splash.png",
+      "alt": "FontStrike v0.2.0 Obsidian Dark-Studio start card with Strike Sans showcase and TTF/OTF import actions"
     },
     {
       "id": "fontstrike-responsive",
-      "title": "Responsive 1000 x 680 workspace layout",
-      "description": "Resizable four-pane typography studio that narrows smoothly down to 900 x 600 windows without overlapping glyph cells, controls, or inspector fields.",
+      "title": "Responsive 1000 x 680 Studio Layout",
+      "description": "Adaptive vertical tool rail, frosted compact canvas HUD, and tabbed inspector scale smoothly down to 900 x 600 windows with zero overlap or clipped labels.",
       "still": "assets/fontstrike-compact-v.png",
-      "alt": "FontStrike Dark theme editing glyph V inside a compact 1000 by 680 window"
+      "alt": "FontStrike v0.2.0 Dark-Studio editing glyph V inside a compact 1000 by 680 window"
     }
   ],
   "modules": [

@@ -177,8 +177,8 @@
         <img src="assets/app-logo.png" width="174" height="174" alt="">
       </div>
       <div class="nv-hero-inner">
-        <h1 class="nv-hero-title">Draw letters. Keep UFOs intact.</h1>
-        <p class="nv-hero-sub">A first-party Rust desktop editor for UFO font sources. Edit outlines, metrics, and kerning with lossless saves, crash recovery, and verified TrueType export.</p>
+        <h1 class="nv-hero-title">Pure-Rust typography studio.</h1>
+        <p class="nv-hero-sub">Design cubic Bézier letterforms, import TTF/OTF fonts into lossless UFO 3, kern with live waterfalls, and export verified TrueType binaries — in 100% pure Rust.</p>
         <div class="nv-hero-actions">
           <a class="nv-cta-primary" id="hero-download-btn" href="https://github.com/Gerbzz/FontStrike/releases/latest">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>
@@ -186,10 +186,10 @@
           </a>
           <a class="nv-scroll-pill" href="#ch-timeline">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg>
-            Explore gallery <span>5 captures</span>
+            Explore gallery <span>6 captures</span>
           </a>
         </div>
-        <p class="nv-hero-meta">Pure Rust &nbsp;·&nbsp; UFO 2/3 &amp; TTF &nbsp;·&nbsp; Windows x64<span id="nv-version"></span></p>
+        <p class="nv-hero-meta">100% Pure Rust &nbsp;·&nbsp; UFO 2/3 &amp; TTF/OTF &nbsp;·&nbsp; v0.2.0<span id="nv-version"></span></p>
       </div>
     </section>
 
@@ -200,15 +200,15 @@
             <button type="button" class="nv-plate-trigger nv-vitrine-trigger" id="nv-focal-btn" data-open-id="fontstrike-desktop" aria-label="Open capture in detail" aria-haspopup="dialog">
               <span class="nv-vitrine-case" id="nv-focal-vitrine">
                 <span class="nv-vitrine-glow" aria-hidden="true"></span>
-                <img id="nv-focal-img" src="assets/fontstrike-editor-a.png" alt="FontStrike editing glyph A in dark theme with metric guides, inspector, and live kerned preview" width="1360" height="840">
+                <img id="nv-focal-img" src="assets/fontstrike-editor-a.png" alt="FontStrike v0.2.0 Obsidian Dark-Studio editing glyph S with vertical pro tool rail, 76-glyph Latin browser, cubic Bezier handles, frosted canvas HUD, and multi-size waterfall" width="1440" height="900">
               </span>
             </button>
             <figcaption class="nv-caption">
               <div class="nv-caption-primary">
-                <button type="button" class="nv-caption-link" id="nv-focal-title-link" data-open-id="fontstrike-desktop">Editing the A glyph in Dark-Studio</button>
+                <button type="button" class="nv-caption-link" id="nv-focal-title-link" data-open-id="fontstrike-desktop">Obsidian Dark-Studio &amp; Multi-Size Waterfall</button>
                 <button type="button" class="nv-motion-toggle" id="nv-motion-toggle" hidden>Show still</button>
               </div>
-              <p class="nv-narrative-text" id="nv-focal-narrative">Glyph grid, counter outline on metric guides, advance width and kerning pairs, and a live kerned sample strip rendered directly from the UFO model.</p>
+              <p class="nv-narrative-text" id="nv-focal-narrative">Vertical pro tool rail, category-filtered 76-glyph Strike Sans browser, cubic Bézier handles, frosted glass canvas HUD, contour transforms, and 16–72 px live waterfall.</p>
             </figcaption>
           </figure>
           <nav class="nv-scrubber" id="nv-scrubber" aria-label="Capture gallery">
@@ -222,9 +222,9 @@
                   tabindex="0"
                   aria-label="Select a capture"
                   aria-valuemin="1"
-                  aria-valuemax="5"
+                  aria-valuemax="6"
                   aria-valuenow="1"
-                  aria-valuetext="01 Glyph A"
+                  aria-valuetext="01 Studio S"
                 >
                   <div class="nv-scrubber-fill" id="nv-scrubber-fill"></div>
                   <span class="nv-scrubber-thumb" id="nv-scrubber-thumb" aria-hidden="true"></span>
@@ -232,11 +232,12 @@
                 <button type="button" class="nv-scrub-arrow" id="nv-scrub-next" aria-label="Next capture">&rarr;</button>
               </div>
               <div class="nv-scrubber-stops" id="nv-scrubber-stops">
-                <button type="button" class="nv-scrub-stop is-active" data-stop-idx="0"><span>01</span><em>Glyph A</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="1"><span>02</span><em>Curves</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="2"><span>03</span><em>Light A</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="3"><span>04</span><em>Light o</em></button>
-                <button type="button" class="nv-scrub-stop" data-stop-idx="4"><span>05</span><em>Compact</em></button>
+                <button type="button" class="nv-scrub-stop is-active" data-stop-idx="0"><span>01</span><em>Studio S</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="1"><span>02</span><em>Curves G</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="2"><span>03</span><em>Kerning</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="3"><span>04</span><em>Light S</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="4"><span>05</span><em>Start Card</em></button>
+                <button type="button" class="nv-scrub-stop" data-stop-idx="5"><span>06</span><em>Compact</em></button>
               </div>
             </div>
           </nav>
@@ -312,7 +313,7 @@
         </div>
 
         <p class="nv-release-meta" id="release-meta">
-          v0.1.0 &middot; Windows x64 ZIP from GitHub Releases &middot; See THIRD_PARTY.md
+          v0.2.0 &middot; Windows x64 ZIP from GitHub Releases &middot; See THIRD_PARTY.md
         </p>
 
         <details class="nv-verify-disclosure">

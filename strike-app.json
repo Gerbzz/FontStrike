@@ -6,7 +6,7 @@
   "lane": "bucket_b",
   "upstream": "storytold/vectorcraft (vendored crates/geom/src/path.rs)",
   "upstream_commit": "231a97dd51a8dc39f62449ee81bc490f7ba9fe5c",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "stack": "rust-eframe-egui",
   "binary_name": "FontStrike.exe",
   "cli_binary_name": "fontstrike-cli.exe",

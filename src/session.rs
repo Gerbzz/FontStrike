@@ -113,6 +113,39 @@ impl Session {
         }
     }
 
+    /// Imports a `.ttf` or `.otf` binary font into a new UFO 3 project at `ufo_dest`.
+    pub fn import_font(
+        &mut self,
+        font_path: Option<PathBuf>,
+        ufo_dest: Option<PathBuf>,
+        discard_unsaved: bool,
+    ) -> bool {
+        if !self.guard(discard_unsaved) {
+            return false;
+        }
+        let (Some(src), Some(mut dest)) = (font_path, ufo_dest) else {
+            self.set(Level::Info, "Import cancelled; nothing changed");
+            return false;
+        };
+        if dest.extension().is_none() {
+            dest.set_extension("ufo");
+        }
+        match FontProject::import_ttf_otf(&src, &dest) {
+            Ok((p, summary)) => {
+                self.set(
+                    Level::Success,
+                    format!("Imported {}", summary.description()),
+                );
+                self.project = Some(p);
+                true
+            }
+            Err(e) => {
+                self.set(Level::Error, format!("Could not import font: {e}"));
+                false
+            }
+        }
+    }
+
     /// `path` is the folder-dialog result; `None` means the user cancelled.
     pub fn open_font(&mut self, path: Option<PathBuf>, discard_unsaved: bool) -> OpenOutcome {
         if !self.guard(discard_unsaved) {

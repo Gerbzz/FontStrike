@@ -115,6 +115,15 @@ pub struct FontMetrics {
     pub cap_height: f64,
 }
 
+/// Additional font metadata edited in the Font Info tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontMetadata {
+    pub copyright: String,
+    pub version_major: i32,
+    pub version_minor: u32,
+    pub designer: String,
+}
+
 /// An open UFO font source.
 pub struct FontProject {
     root: PathBuf,
@@ -212,6 +221,49 @@ impl FontProject {
         project.saved_revision = u64::MAX;
         project.save()?;
         Ok(project)
+    }
+
+    /// Imports a `.ttf` or `.otf` binary font file into a newly created editable
+    /// UFO 3 project saved at `ufo_dest`.
+    pub fn import_ttf_otf(
+        font_path: &Path,
+        ufo_dest: &Path,
+    ) -> Result<(Self, crate::import::ImportSummary)> {
+        let (font, summary) = crate::import::read_font_file(font_path)?;
+        Self::finish_import(font, summary, ufo_dest)
+    }
+
+    /// Imports raw `.ttf` / `.otf` bytes into a newly created editable UFO 3
+    /// project saved at `ufo_dest`.
+    pub fn from_ttf_bytes(
+        bytes: &[u8],
+        fallback_family: &str,
+        ufo_dest: &Path,
+    ) -> Result<(Self, crate::import::ImportSummary)> {
+        let (font, summary) = crate::import::parse_font_bytes(bytes, fallback_family)?;
+        Self::finish_import(font, summary, ufo_dest)
+    }
+
+    fn finish_import(
+        mut font: Font,
+        summary: crate::import::ImportSummary,
+        ufo_dest: &Path,
+    ) -> Result<(Self, crate::import::ImportSummary)> {
+        if ufo_dest.extension().and_then(|x| x.to_str()) != Some("ufo") {
+            return Err(Error::new("imported UFO destination must end in .ufo"));
+        }
+        if ufo_dest.exists() {
+            return Err(Error::new("a file or folder with that name already exists"));
+        }
+        font.meta.format_version = FormatVersion::V3;
+        let notes = vec![format!(
+            "Imported from binary font: {}",
+            summary.description()
+        )];
+        let mut project = Self::from_font(ufo_dest, font, DiskState::default(), notes);
+        project.saved_revision = u64::MAX;
+        project.save()?;
+        Ok((project, summary))
     }
 
     fn from_font(root: &Path, font: Font, disk: DiskState, notes: Vec<String>) -> Self {
@@ -449,6 +501,29 @@ impl FontProject {
             x_height: i.x_height.unwrap_or(upm * 0.5),
             cap_height: i.cap_height.unwrap_or(upm * 0.7),
         }
+    }
+
+    pub fn metadata(&self) -> FontMetadata {
+        let i = &self.font.font_info;
+        FontMetadata {
+            copyright: i.copyright.clone().unwrap_or_default(),
+            version_major: i.version_major.unwrap_or(0),
+            version_minor: i.version_minor.unwrap_or(200),
+            designer: i.open_type_name_designer.clone().unwrap_or_default(),
+        }
+    }
+
+    pub fn set_metadata(&mut self, meta: &FontMetadata) -> Result<()> {
+        let meta = meta.clone();
+        self.edit("Change font metadata", vec![Key::Info], move |font| {
+            let i = &mut font.font_info;
+            i.copyright = (!meta.copyright.trim().is_empty()).then(|| meta.copyright.trim().into());
+            i.version_major = Some(meta.version_major);
+            i.version_minor = Some(meta.version_minor);
+            i.open_type_name_designer =
+                (!meta.designer.trim().is_empty()).then(|| meta.designer.trim().into());
+            Ok(())
+        })
     }
 
     fn default_layer_name(&self) -> String {
@@ -1155,6 +1230,147 @@ impl FontProject {
         self.add_contour(glyph_name, outline::ellipse(x0, y0, x1, y1)?)
     }
 
+    pub fn add_rounded_rect(
+        &mut self,
+        glyph_name: &str,
+        x0: f64,
+        y0: f64,
+        x1: f64,
+        y1: f64,
+        radius: f64,
+    ) -> Result<usize> {
+        self.add_contour(glyph_name, outline::rounded_rect(x0, y0, x1, y1, radius)?)
+    }
+
+    /// Centers the glyph outline horizontally within its advance width (LSB == RSB).
+    pub fn center_glyph(&mut self, glyph_name: &str) -> Result<()> {
+        let (lsb, rsb) = self
+            .sidebearings(glyph_name)
+            .ok_or_else(|| Error::new("centering requires an outline"))?;
+        let target = ((lsb + rsb) * 0.5).round();
+        let dx = target - lsb;
+        if dx.abs() < 1e-6 {
+            return Ok(());
+        }
+        self.glyph_edit(glyph_name, "Center glyph", |g| {
+            for c in &mut g.contours {
+                for p in &mut c.points {
+                    p.x += dx;
+                }
+            }
+            for c in &mut g.components {
+                c.transform.x_offset += dx;
+            }
+            for a in &mut g.anchors {
+                a.x += dx;
+            }
+            Ok(())
+        })
+    }
+
+    /// Sets symmetrical left & right side bearings and updates advance width cleanly.
+    pub fn auto_sidebearings(&mut self, glyph_name: &str, sidebearing: f64) -> Result<()> {
+        self.set_sidebearings(glyph_name, Some(sidebearing), Some(sidebearing))
+    }
+
+    fn transform_glyph_about_center(
+        &mut self,
+        glyph_name: &str,
+        label: &str,
+        make_affine: impl FnOnce(f64, f64) -> Affine,
+    ) -> Result<()> {
+        let b = self
+            .glyph_bounds(glyph_name)
+            .ok_or_else(|| Error::new("transform requires at least one contour"))?;
+        let (cx, cy) = ((b.x0 + b.x1) * 0.5, (b.y0 + b.y1) * 0.5);
+        let affine = make_affine(cx, cy);
+        self.glyph_edit(glyph_name, label, |g| {
+            outline::transform_glyph_contours(g, affine, true)
+        })
+    }
+
+    /// Flips all contours of `glyph_name` horizontally around the outline center,
+    /// reversing winding automatically so counters remain valid.
+    pub fn flip_horizontal(&mut self, glyph_name: &str) -> Result<()> {
+        self.transform_glyph_about_center(glyph_name, "Flip horizontal", |cx, _| {
+            Affine::translate((cx, 0.0))
+                * Affine::scale_non_uniform(-1.0, 1.0)
+                * Affine::translate((-cx, 0.0))
+        })
+    }
+
+    /// Flips all contours of `glyph_name` vertically around the outline center,
+    /// reversing winding automatically so counters remain valid.
+    pub fn flip_vertical(&mut self, glyph_name: &str) -> Result<()> {
+        self.transform_glyph_about_center(glyph_name, "Flip vertical", |_, cy| {
+            Affine::translate((0.0, cy))
+                * Affine::scale_non_uniform(1.0, -1.0)
+                * Affine::translate((0.0, -cy))
+        })
+    }
+
+    /// Rotates all contours of `glyph_name` counter-clockwise by `degrees`
+    /// around the outline center.
+    pub fn rotate_glyph(&mut self, glyph_name: &str, degrees: f64) -> Result<()> {
+        if !degrees.is_finite() {
+            return Err(Error::new("rotation angle must be finite"));
+        }
+        let rad = degrees.to_radians();
+        self.transform_glyph_about_center(glyph_name, "Rotate glyph", |cx, cy| {
+            Affine::translate((cx, cy)) * Affine::rotate(rad) * Affine::translate((-cx, -cy))
+        })
+    }
+
+    /// Scales all contours of `glyph_name` by `(sx, sy)` around the outline center.
+    pub fn scale_glyph(&mut self, glyph_name: &str, sx: f64, sy: f64) -> Result<()> {
+        if !sx.is_finite() || !sy.is_finite() || sx.abs() < 0.01 || sy.abs() < 0.01 {
+            return Err(Error::new("scale factors must be non-zero finite numbers"));
+        }
+        self.transform_glyph_about_center(glyph_name, "Scale glyph", |cx, cy| {
+            Affine::translate((cx, cy))
+                * Affine::scale_non_uniform(sx, sy)
+                * Affine::translate((-cx, -cy))
+        })
+    }
+
+    /// Applies an oblique/italic horizontal slant (`degrees` clockwise from vertical)
+    /// anchored around half the x-height.
+    pub fn slant_glyph(&mut self, glyph_name: &str, degrees: f64) -> Result<()> {
+        if !degrees.is_finite() || degrees.abs() >= 60.0 {
+            return Err(Error::new("slant angle must be between -60 and 60 degrees"));
+        }
+        let pivot_y = self.metrics().x_height * 0.5;
+        let shear = degrees.to_radians().tan();
+        let affine = Affine::translate((0.0, pivot_y))
+            * Affine::new([1.0, 0.0, shear, 1.0, 0.0, 0.0])
+            * Affine::translate((0.0, -pivot_y));
+        self.glyph_edit(glyph_name, "Slant glyph", |g| {
+            outline::transform_glyph_contours(g, affine, false)
+        })
+    }
+
+    /// Reverses the direction of every contour in the glyph.
+    pub fn reverse_all_contours(&mut self, glyph_name: &str) -> Result<()> {
+        self.glyph_edit(glyph_name, "Reverse contours", |g| {
+            for c in &mut g.contours {
+                if !outline::segments(c).is_empty() {
+                    outline::reverse_contour(c)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Cleans duplicate zero-length points and degenerate contours.
+    pub fn clean_contours(&mut self, glyph_name: &str) -> Result<usize> {
+        let mut count = 0;
+        self.glyph_edit(glyph_name, "Clean contours", |g| {
+            count = outline::clean_glyph_contours(g);
+            Ok(())
+        })?;
+        Ok(count)
+    }
+
     pub fn delete_contour(&mut self, glyph_name: &str, contour: usize) -> Result<()> {
         self.glyph_edit(glyph_name, "Delete contour", |g| {
             if contour >= g.contours.len() {
@@ -1205,6 +1421,164 @@ impl FontProject {
             Ok(())
         })?;
         Ok(id)
+    }
+
+    /// Pen tool: appends a cubic Bézier segment `(c1, c2, end)` to an open contour.
+    pub fn append_cubic_point(
+        &mut self,
+        glyph_name: &str,
+        contour: usize,
+        c1: (f64, f64),
+        c2: (f64, f64),
+        end: (f64, f64),
+        smooth: bool,
+    ) -> Result<PointId> {
+        outline::check_coords([c1, c2, end])?;
+        let mut id = PointId::new(contour, 0);
+        self.glyph_edit(glyph_name, "Add curve point", |g| {
+            let c = g
+                .contours
+                .get_mut(contour)
+                .ok_or_else(|| Error::new("contour not found"))?;
+            if c.is_closed() {
+                return Err(Error::new("contour is already closed"));
+            }
+            c.points.push(ContourPoint::new(
+                c1.0,
+                c1.1,
+                PointType::OffCurve,
+                false,
+                None,
+                None,
+            ));
+            c.points.push(ContourPoint::new(
+                c2.0,
+                c2.1,
+                PointType::OffCurve,
+                false,
+                None,
+                None,
+            ));
+            c.points.push(ContourPoint::new(
+                end.0,
+                end.1,
+                PointType::Curve,
+                smooth,
+                None,
+                None,
+            ));
+            id.point = c.points.len() - 1;
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
+    /// Pen tool: updates the incoming cubic handle of the last placed point while
+    /// click-dragging to pull Bézier handles. Converts a trailing straight segment
+    /// into a cubic curve automatically.
+    pub fn update_last_pen_handle(
+        &mut self,
+        glyph_name: &str,
+        contour: usize,
+        prev_out_handle: Option<(f64, f64)>,
+        handle_in: (f64, f64),
+        smooth: bool,
+    ) -> Result<()> {
+        outline::check_coords([handle_in])?;
+        if let Some(h1) = prev_out_handle {
+            outline::check_coords([h1])?;
+        }
+        self.glyph_edit(glyph_name, "Pull curve handle", |g| {
+            let c = g
+                .contours
+                .get_mut(contour)
+                .ok_or_else(|| Error::new("contour not found"))?;
+            if c.is_closed() || c.points.len() < 2 {
+                return Ok(());
+            }
+            let last_idx = c.points.len() - 1;
+            if c.points[last_idx].typ == PointType::Line {
+                let prev = &c.points[last_idx - 1];
+                let c1 = prev_out_handle.unwrap_or((prev.x, prev.y));
+                let end_pt = c.points.pop().unwrap();
+                c.points.push(ContourPoint::new(
+                    c1.0,
+                    c1.1,
+                    PointType::OffCurve,
+                    false,
+                    None,
+                    None,
+                ));
+                c.points.push(ContourPoint::new(
+                    handle_in.0,
+                    handle_in.1,
+                    PointType::OffCurve,
+                    false,
+                    None,
+                    None,
+                ));
+                c.points.push(ContourPoint::new(
+                    end_pt.x,
+                    end_pt.y,
+                    PointType::Curve,
+                    smooth,
+                    None,
+                    None,
+                ));
+            } else if c.points[last_idx].typ == PointType::Curve && last_idx >= 2 {
+                c.points[last_idx].smooth = smooth;
+                if c.points[last_idx - 1].typ == PointType::OffCurve {
+                    c.points[last_idx - 1].x = handle_in.0;
+                    c.points[last_idx - 1].y = handle_in.1;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Pen tool: closes an open contour with a cubic Bézier segment back to point 0.
+    pub fn close_contour_cubic(
+        &mut self,
+        glyph_name: &str,
+        contour: usize,
+        c1: (f64, f64),
+        c2: (f64, f64),
+        smooth_first: bool,
+    ) -> Result<()> {
+        outline::check_coords([c1, c2])?;
+        self.glyph_edit(glyph_name, "Close contour with curve", |g| {
+            let c = g
+                .contours
+                .get_mut(contour)
+                .ok_or_else(|| Error::new("contour not found"))?;
+            if c.is_closed() {
+                return Ok(());
+            }
+            if c.points.iter().filter(|p| outline::is_on(p)).count() < 2 {
+                return Err(Error::new(
+                    "a closed curved contour needs at least two on-curve points",
+                ));
+            }
+            c.points.push(ContourPoint::new(
+                c1.0,
+                c1.1,
+                PointType::OffCurve,
+                false,
+                None,
+                None,
+            ));
+            c.points.push(ContourPoint::new(
+                c2.0,
+                c2.1,
+                PointType::OffCurve,
+                false,
+                None,
+                None,
+            ));
+            c.points[0].typ = PointType::Curve;
+            c.points[0].smooth = smooth_first;
+            Ok(())
+        })
     }
 
     /// Pen tool: closes an open contour.

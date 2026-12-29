@@ -74,6 +74,10 @@ pub struct Palette {
     pub canvas: Rgb,
     /// Side panels, toolbar, status bar.
     pub panel: Rgb,
+    /// Elevated card surface inside panels.
+    pub surface: Rgb,
+    /// Left vertical tool rail.
+    pub rail: Rgb,
     /// Buttons, inputs, raised surfaces.
     pub raised: Rgb,
     pub hovered: Rgb,
@@ -83,6 +87,9 @@ pub struct Palette {
     pub field: Rgb,
     pub line: Rgb,
     pub guide: Rgb,
+    /// Subtle canvas coordinate grid lines.
+    pub grid_minor: Rgb,
+    pub grid_major: Rgb,
     pub text: Rgb,
     pub muted: Rgb,
     /// Accent for text, outlines, focus and selected controls.
@@ -93,6 +100,8 @@ pub struct Palette {
     pub on_accent: Rgb,
     /// Baseline guide.
     pub accent_dim: Rgb,
+    /// Warm amber secondary studio highlight (kerning, baseline accent, active glyph markers).
+    pub amber: Rgb,
     pub select: Rgb,
     pub selection_bg: Rgb,
     pub success: Rgb,
@@ -107,9 +116,12 @@ pub struct Palette {
     pub glyph_fill: Rgb,
     pub tile: Rgb,
     pub tile_selected: Rgb,
-    /// Kerned text preview strip.
+    /// Kerned text preview strip (light specimen paper).
     pub paper: Rgb,
     pub ink: Rgb,
+    /// Dark specimen paper surface and ink.
+    pub specimen_dark: Rgb,
+    pub specimen_dark_ink: Rgb,
     /// Kerning value labels and the selected-glyph underline in the strip.
     pub paper_mark: Rgb,
     /// Underline marking the selected glyph in the strip.
@@ -118,78 +130,92 @@ pub struct Palette {
     pub badge: Rgb,
 }
 
-/// FontStrike's original dark look (unchanged; the default).
+/// PWDS Strike Obsidian Dark-Studio palette (v0.2.0 default).
 pub const DARK: Palette = Palette {
-    bg: (17, 20, 24),
-    canvas: (21, 25, 30),
-    panel: (27, 32, 38),
-    raised: (35, 41, 48),
-    hovered: (46, 54, 63),
-    pressed: (58, 68, 79),
-    hover_stroke: (92, 104, 116),
-    field: (14, 17, 20),
-    line: (52, 60, 69),
-    guide: (64, 74, 84),
-    text: (230, 235, 236),
-    muted: (158, 170, 176),
-    accent: (242, 178, 102),
-    accent_fill: (242, 178, 102),
-    on_accent: (28, 22, 14),
-    accent_dim: (140, 100, 58),
-    select: (110, 182, 255),
-    selection_bg: (56, 86, 120),
-    success: (126, 214, 152),
-    warn: (246, 204, 104),
-    danger: (255, 128, 118),
-    danger_fill: (170, 60, 52),
+    bg: (11, 14, 20),
+    canvas: (13, 17, 24),
+    panel: (18, 22, 32),
+    surface: (24, 29, 42),
+    rail: (14, 18, 26),
+    raised: (30, 37, 53),
+    hovered: (40, 49, 70),
+    pressed: (51, 63, 88),
+    hover_stroke: (102, 118, 150),
+    field: (10, 13, 19),
+    line: (38, 45, 62),
+    guide: (54, 65, 89),
+    grid_minor: (20, 25, 36),
+    grid_major: (30, 38, 54),
+    text: (238, 241, 248),
+    muted: (154, 166, 192),
+    accent: (192, 132, 252),
+    accent_fill: (147, 51, 234),
+    on_accent: (255, 255, 255),
+    accent_dim: (212, 132, 58),
+    amber: (251, 146, 60),
+    select: (96, 186, 255),
+    selection_bg: (45, 72, 118),
+    success: (74, 222, 128),
+    warn: (251, 191, 36),
+    danger: (251, 113, 133),
+    danger_fill: (185, 28, 52),
     on_danger: (255, 255, 255),
-    component: (132, 160, 214),
-    em_box: (25, 30, 36),
-    glyph_fill: (66, 78, 90),
-    tile: (31, 37, 43),
-    tile_selected: (54, 45, 34),
-    paper: (238, 234, 226),
-    ink: (24, 22, 20),
-    paper_mark: (150, 82, 20),
-    paper_underline: (196, 120, 40),
-    badge: (240, 238, 232),
+    component: (129, 168, 248),
+    em_box: (18, 23, 33),
+    glyph_fill: (44, 51, 70),
+    tile: (22, 27, 39),
+    tile_selected: (46, 33, 72),
+    paper: (246, 244, 239),
+    ink: (20, 22, 28),
+    specimen_dark: (12, 15, 22),
+    specimen_dark_ink: (240, 243, 250),
+    paper_mark: (124, 34, 206),
+    paper_underline: (147, 51, 234),
+    badge: (242, 241, 238),
 };
 
-/// Light variant: warm neutrals, the same orange family darkened for AA.
+/// Architectural Daylight Light-Studio palette: crisp neutrals with WCAG AA Strike Violet accents.
 pub const LIGHT: Palette = Palette {
-    bg: (240, 239, 235),
-    canvas: (255, 255, 255),
-    panel: (247, 247, 245),
-    raised: (233, 232, 228),
-    hovered: (223, 222, 217),
-    pressed: (210, 209, 203),
-    hover_stroke: (150, 148, 140),
+    bg: (236, 239, 246),
+    canvas: (252, 253, 255),
+    panel: (244, 246, 251),
+    surface: (255, 255, 255),
+    rail: (235, 238, 246),
+    raised: (232, 236, 244),
+    hovered: (221, 226, 237),
+    pressed: (208, 215, 229),
+    hover_stroke: (138, 146, 166),
     field: (255, 255, 255),
-    line: (214, 213, 207),
-    guide: (196, 195, 188),
-    text: (28, 28, 26),
-    muted: (88, 88, 82),
-    accent: (166, 82, 6),
-    accent_fill: (166, 82, 6),
+    line: (212, 218, 230),
+    guide: (190, 198, 214),
+    grid_minor: (238, 241, 248),
+    grid_major: (222, 228, 240),
+    text: (20, 24, 34),
+    muted: (80, 88, 108),
+    accent: (124, 34, 206),
+    accent_fill: (124, 34, 206),
     on_accent: (255, 255, 255),
-    accent_dim: (201, 120, 44),
-    select: (22, 104, 200),
-    selection_bg: (196, 220, 248),
-    success: (28, 116, 58),
-    warn: (128, 84, 0),
-    danger: (176, 36, 28),
-    danger_fill: (176, 36, 28),
+    accent_dim: (182, 92, 16),
+    amber: (176, 82, 10),
+    select: (18, 102, 204),
+    selection_bg: (204, 224, 250),
+    success: (21, 118, 60),
+    warn: (136, 84, 0),
+    danger: (180, 32, 42),
+    danger_fill: (180, 32, 42),
     on_danger: (255, 255, 255),
-    component: (52, 92, 170),
-    em_box: (248, 245, 239),
-    glyph_fill: (214, 218, 225),
+    component: (48, 88, 178),
+    em_box: (244, 247, 252),
+    glyph_fill: (218, 223, 236),
     tile: (255, 255, 255),
-    tile_selected: (252, 234, 210),
-    paper: (255, 254, 250),
-    ink: (28, 28, 26),
-    paper_mark: (150, 70, 8),
-    paper_underline: (201, 120, 44),
-    badge: (240, 238, 232),
+    tile_selected: (238, 228, 253),
+    paper: (255, 254, 252),
+    ink: (20, 24, 34),
+    specimen_dark: (16, 20, 29),
+    specimen_dark_ink: (240, 243, 250),
+    paper_mark: (124, 34, 206),
+    paper_underline: (147, 51, 234),
+    badge: (242, 241, 238),
 };
 
 pub fn palette(mode: Mode) -> &'static Palette {
@@ -467,19 +493,27 @@ mod tests {
         for (name, p) in [("dark", DARK), ("light", LIGHT)] {
             let text_pairs = [
                 ("text/panel", p.text, p.panel),
+                ("text/surface", p.text, p.surface),
                 ("text/canvas", p.text, p.canvas),
                 ("text/raised", p.text, p.raised),
                 ("text/field", p.text, p.field),
                 ("muted/panel", p.muted, p.panel),
+                ("muted/surface", p.muted, p.surface),
                 ("muted/canvas", p.muted, p.canvas),
                 ("accent/panel", p.accent, p.panel),
                 ("accent/canvas", p.accent, p.canvas),
+                ("amber/panel", p.amber, p.panel),
                 ("on_accent/accent_fill", p.on_accent, p.accent_fill),
                 ("on_danger/danger_fill", p.on_danger, p.danger_fill),
                 ("success/panel", p.success, p.panel),
                 ("warn/panel", p.warn, p.panel),
                 ("danger/panel", p.danger, p.panel),
                 ("ink/paper", p.ink, p.paper),
+                (
+                    "specimen_dark_ink/specimen_dark",
+                    p.specimen_dark_ink,
+                    p.specimen_dark,
+                ),
                 ("paper_mark/paper", p.paper_mark, p.paper),
                 ("text/tile_selected", p.text, p.tile_selected),
             ];
@@ -503,9 +537,10 @@ mod tests {
     }
 
     #[test]
-    fn dark_palette_is_the_original_look() {
-        assert_eq!(DARK.accent, (242, 178, 102));
-        assert_eq!(DARK.panel, (27, 32, 38));
-        assert_eq!(DARK.canvas, (21, 25, 30));
+    fn dark_palette_uses_obsidian_strike_studio_tokens() {
+        assert_eq!(DARK.bg, (11, 14, 20));
+        assert_eq!(DARK.panel, (18, 22, 32));
+        assert_eq!(DARK.surface, (24, 29, 42));
+        assert_eq!(DARK.accent_fill, (147, 51, 234));
     }
 }

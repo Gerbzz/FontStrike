@@ -116,9 +116,12 @@ fn synthetic_test_font_exports_curves_and_shaped_kerning() {
     let ttf = dir.join("Demo.ttf");
     let report = project.export_ttf(&ttf).unwrap();
     keep_for_validation(&ttf, "FontStrikeTestSans.ttf");
-    assert_eq!(report.mappings_checked, 7);
-    assert_eq!(report.outlines_checked, 6);
-    assert_eq!(report.kerning_pairs_checked, 3);
+    assert!(
+        report.mappings_checked >= 70,
+        "full Latin Strike Sans showcase has 70+ mapped glyphs: {report:?}"
+    );
+    assert!(report.outlines_checked >= 70, "{report:?}");
+    assert!(report.kerning_pairs_checked >= 20, "{report:?}");
     let bytes = std::fs::read(&ttf).unwrap();
     let face = rustybuzz::Face::from_slice(&bytes, 0).unwrap();
     let advance = |text: &str| -> i32 {

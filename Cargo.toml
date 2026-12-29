@@ -1,8 +1,8 @@
 [package]
 name = "fontstrike"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-description = "Desktop UFO font editor: glyph outlines, metrics, kerning, and validated TTF export"
+description = "Pure-Rust desktop UFO/TTF/OTF font studio: cubic Bezier outlines, metrics, kerning, and verified TrueType export"
 
 [features]
 desktop = ["dep:eframe", "dep:rfd", "dep:png", "dep:winit"]

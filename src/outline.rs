@@ -447,6 +447,159 @@ pub fn ellipse(x0: f64, y0: f64, x1: f64, y1: f64) -> Result<Contour> {
     ))
 }
 
+/// Builds a closed counter-clockwise rounded rectangle in font units.
+pub fn rounded_rect(x0: f64, y0: f64, x1: f64, y1: f64, radius: f64) -> Result<Contour> {
+    if x0 >= x1 || y0 >= y1 {
+        return Err(Error::new("rounded rectangle min must be below max"));
+    }
+    if !radius.is_finite() || radius < 0.0 {
+        return Err(Error::new("corner radius must be non-negative"));
+    }
+    check_coords([(x0, y0), (x1, y1)])?;
+    let max_r = ((x1 - x0).min(y1 - y0)) * 0.5;
+    let r = radius.min(max_r);
+    if r <= 0.5 {
+        return polygon(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+    }
+    if (r - max_r).abs() <= 0.5 && ((x1 - x0) - (y1 - y0)).abs() <= 0.5 {
+        return ellipse(x0, y0, x1, y1);
+    }
+    const K: f64 = 0.552_284_749_8;
+    let k = r * K;
+    let line = |x, y| new_point(Point::new(x, y), PointType::Line, true);
+    let curve = |x, y| new_point(Point::new(x, y), PointType::Curve, true);
+    let off = |x, y| new_point(Point::new(x, y), PointType::OffCurve, false);
+    Ok(Contour::new(
+        vec![
+            curve(x0 + r, y0),
+            line(x1 - r, y0),
+            off(x1 - r + k, y0),
+            off(x1, y0 + r - k),
+            curve(x1, y0 + r),
+            line(x1, y1 - r),
+            off(x1, y1 - r + k),
+            off(x1 - r + k, y1),
+            curve(x1 - r, y1),
+            line(x0 + r, y1),
+            off(x0 + r - k, y1),
+            off(x0, y1 - r + k),
+            curve(x0, y1 - r),
+            line(x0, y0 + r),
+            off(x0, y0 + r - k),
+            off(x0 + r - k, y0),
+        ],
+        None,
+    ))
+}
+
+/// Tight bounding box of one contour, if valid and non-empty.
+pub fn contour_bounds(contour: &Contour) -> Option<Rect> {
+    let path = contour.to_kurbo().ok()?;
+    if path.elements().is_empty() {
+        None
+    } else {
+        Some(path.bounding_box())
+    }
+}
+
+/// Applies `affine` to every point in `contour`. When `fix_winding` is true and
+/// the transform has a negative determinant (mirror/flip), reverses the contour
+/// so outer contours and counters retain their orientation.
+pub fn transform_contour(contour: &mut Contour, affine: Affine, fix_winding: bool) -> Result<()> {
+    let mut transformed = Vec::with_capacity(contour.points.len());
+    for p in &contour.points {
+        let q = affine * Point::new(p.x, p.y);
+        transformed.push((q.x, q.y));
+    }
+    check_coords(transformed.iter().copied())?;
+    for (p, (x, y)) in contour.points.iter_mut().zip(transformed) {
+        p.x = (x * 100.0).round() / 100.0;
+        p.y = (y * 100.0).round() / 100.0;
+    }
+    if fix_winding && affine.determinant() < 0.0 && !segments(contour).is_empty() {
+        reverse_contour(contour)?;
+    }
+    Ok(())
+}
+
+/// Applies `affine` to all contours (and anchors) of a glyph.
+pub fn transform_glyph_contours(
+    glyph: &mut Glyph,
+    affine: Affine,
+    fix_winding: bool,
+) -> Result<()> {
+    for contour in &mut glyph.contours {
+        transform_contour(contour, affine, fix_winding)?;
+    }
+    for anchor in &mut glyph.anchors {
+        let q = affine * Point::new(anchor.x, anchor.y);
+        check_coords([(q.x, q.y)])?;
+        anchor.x = (q.x * 100.0).round() / 100.0;
+        anchor.y = (q.y * 100.0).round() / 100.0;
+    }
+    Ok(())
+}
+
+/// Removes consecutive duplicate zero-length line points and empty/degenerate
+/// contours, returning how many items were cleaned.
+pub fn clean_glyph_contours(glyph: &mut Glyph) -> usize {
+    let mut removed = 0usize;
+    for contour in &mut glyph.contours {
+        let mut i = 0;
+        while i < contour.points.len() && contour.points.len() > 2 {
+            let next = (i + 1) % contour.points.len();
+            if next == i {
+                break;
+            }
+            let a = &contour.points[i];
+            let b = &contour.points[next];
+            let both_line_like = is_on(a) && is_on(b) && b.typ == PointType::Line;
+            if both_line_like && (a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3 {
+                contour.points.remove(next);
+                removed += 1;
+                continue;
+            }
+            i += 1;
+        }
+        // Round near-integer coordinates cleanly for crisp font units.
+        for p in &mut contour.points {
+            if (p.x - p.x.round()).abs() < 1e-3 {
+                p.x = p.x.round();
+            }
+            if (p.y - p.y.round()).abs() < 1e-3 {
+                p.y = p.y.round();
+            }
+        }
+    }
+    let before = glyph.contours.len();
+    glyph
+        .contours
+        .retain(|c| c.points.iter().filter(|p| is_on(p)).count() >= 2);
+    removed += before.saturating_sub(glyph.contours.len());
+    removed
+}
+
+/// Returns the first on-curve point and unit outgoing tangent vector of a
+/// contour (in font units, y-up), useful for drawing contour direction arrows.
+pub fn contour_start_direction(contour: &Contour) -> Option<(Point, (f64, f64))> {
+    let n = contour.points.len();
+    if n < 2 {
+        return None;
+    }
+    let start_idx = contour.points.iter().position(is_on)?;
+    let p0 = pt(&contour.points[start_idx]);
+    for step in 1..n {
+        let q = pt(&contour.points[(start_idx + step) % n]);
+        let dx = q.x - p0.x;
+        let dy = q.y - p0.y;
+        let len = dx.hypot(dy);
+        if len > 1e-4 {
+            return Some((p0, (dx / len, dy / len)));
+        }
+    }
+    None
+}
+
 pub(crate) fn check_coords(points: impl IntoIterator<Item = (f64, f64)>) -> Result<()> {
     for (x, y) in points {
         if !x.is_finite() || !y.is_finite() || x.abs() > 32_000.0 || y.abs() > 32_000.0 {
@@ -634,5 +787,48 @@ mod tests {
             .end;
         convert_segment(&mut s, end, false).unwrap();
         assert_eq!(s, square());
+    }
+
+    #[test]
+    fn rounded_rect_and_transforms_preserve_winding_and_bounds() {
+        let rr = rounded_rect(20.0, 10.0, 220.0, 310.0, 30.0).unwrap();
+        let path = contours_path(&glyph_with(rr.clone()));
+        let bb = path.bounding_box();
+        assert!((bb.x0 - 20.0).abs() < 1e-3 && (bb.x1 - 220.0).abs() < 1e-3);
+        assert!((bb.y0 - 10.0).abs() < 1e-3 && (bb.y1 - 310.0).abs() < 1e-3);
+        assert!(path.area() > 0.0, "outer rounded rect is CCW");
+
+        // Flip H around center preserves positive outer area when fix_winding=true.
+        let mut flipped = rr.clone();
+        let cx = 120.0;
+        let flip_h = Affine::translate((cx, 0.0))
+            * Affine::scale_non_uniform(-1.0, 1.0)
+            * Affine::translate((-cx, 0.0));
+        transform_contour(&mut flipped, flip_h, true).unwrap();
+        let area_after = contours_path(&glyph_with(flipped.clone())).area();
+        assert!(area_after > 0.0, "winding restored after mirror flip");
+        let bb_after = contours_path(&glyph_with(flipped)).bounding_box();
+        assert!((bb_after.x0 - 20.0).abs() < 1e-2 && (bb_after.x1 - 220.0).abs() < 1e-2);
+
+        // Start direction is unit-length.
+        let (_, (dx, dy)) = contour_start_direction(&rr).unwrap();
+        assert!(((dx * dx + dy * dy).sqrt() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn clean_removes_duplicate_points() {
+        let mut g = glyph_with(
+            polygon(&[
+                (0.0, 0.0),
+                (100.0, 0.0),
+                (100.0, 0.0),
+                (100.0, 100.0),
+                (0.0, 100.0),
+            ])
+            .unwrap(),
+        );
+        let removed = clean_glyph_contours(&mut g);
+        assert_eq!(removed, 1);
+        assert_eq!(g.contours[0].points.len(), 4);
     }
 }

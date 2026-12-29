@@ -39,10 +39,12 @@ fn each_edit_type_undoes_and_redoes_exactly() {
     let root = dir.join("Undo.ufo");
     let mut p = fontstrike::demo::build(&root).unwrap();
     let edits: Vec<Edit> = vec![
-        ("add glyph", |p| p.add_glyph("B", &['B'], 600.0).unwrap()),
-        ("rename", |p| p.rename_glyph("B", "B.alt").unwrap()),
-        ("delete glyph", |p| p.delete_glyph("B.alt").unwrap()),
-        ("unicode", |p| p.set_codepoints("H", &['H', 'h']).unwrap()),
+        ("add glyph", |p| p.add_glyph("AE", &['Æ'], 720.0).unwrap()),
+        ("rename", |p| p.rename_glyph("AE", "AE.alt").unwrap()),
+        ("delete glyph", |p| p.delete_glyph("AE.alt").unwrap()),
+        ("unicode", |p| {
+            p.set_codepoints("H", &['H', '\u{E001}']).unwrap()
+        }),
         ("width", |p| p.set_width("H", 700.0).unwrap()),
         ("sidebearings", |p| {
             p.set_sidebearings("H", Some(90.0), Some(40.0)).unwrap()
@@ -70,6 +72,16 @@ fn each_edit_type_undoes_and_redoes_exactly() {
         ("add ellipse", |p| {
             p.add_ellipse("n", 10.0, 10.0, 60.0, 60.0).unwrap();
         }),
+        ("add rounded rect", |p| {
+            p.add_rounded_rect("n", 15.0, 15.0, 95.0, 95.0, 16.0)
+                .unwrap();
+        }),
+        ("flip horizontal", |p| p.flip_horizontal("S").unwrap()),
+        ("flip vertical", |p| p.flip_vertical("S").unwrap()),
+        ("rotate", |p| p.rotate_glyph("S", 90.0).unwrap()),
+        ("scale", |p| p.scale_glyph("S", 1.1, 0.95).unwrap()),
+        ("slant", |p| p.slant_glyph("S", 10.0).unwrap()),
+        ("center glyph", |p| p.center_glyph("F").unwrap()),
         ("delete contour", |p| p.delete_contour("A", 1).unwrap()),
         ("reverse contour", |p| p.reverse_contour("o", 1).unwrap()),
         ("kerning set", |p| p.set_kerning("H", "o", -15.0).unwrap()),
@@ -175,7 +187,7 @@ fn point_editing_semantics() {
     assert!(p.set_point("H", PointId::new(0, 0), 1e9, 0.0).is_err());
     assert!(p.add_glyph("A", &[], 500.0).is_err());
     assert!(
-        p.add_glyph("B", &['A'], 500.0)
+        p.add_glyph("DuplicateA", &['A'], 500.0)
             .unwrap_err()
             .to_string()
             .contains("already assigned")

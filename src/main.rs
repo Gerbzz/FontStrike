@@ -4,7 +4,8 @@ use std::path::Path;
 fn usage() -> &'static str {
     "FontStrike commands:
   new FONT.ufo FAMILY STYLE              create a UFO 3 source
-  demo FONT.ufo                          create the synthetic test font
+  demo FONT.ufo                          create the Strike Sans showcase font
+  import INPUT.ttf|.otf OUTPUT.ufo       import a TTF/OTF binary font into an editable UFO 3
   rect FONT.ufo GLYPH UNICODE|- WIDTH X_MIN Y_MIN X_MAX Y_MAX
                                          replace GLYPH's contours with a rectangle
   width FONT.ufo GLYPH ADVANCE
@@ -37,7 +38,13 @@ fn run(args: &[String]) -> Result<(), String> {
         }
         "demo" => {
             fontstrike::demo::build(path).map_err(s)?;
-            println!("Created synthetic test font {}", path.display());
+            println!("Created Strike Sans showcase font {}", path.display());
+            return Ok(());
+        }
+        "import" => {
+            let output = Path::new(arg(args, 2, "OUTPUT.ufo")?);
+            let (_, summary) = FontProject::import_ttf_otf(path, output).map_err(s)?;
+            println!("Imported {} -> {}", summary.description(), output.display());
             return Ok(());
         }
         "recover" => {

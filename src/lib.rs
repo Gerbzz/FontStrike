@@ -12,6 +12,7 @@ use norad::{Contour, ContourPoint, PointType};
 
 pub mod demo;
 pub mod export;
+pub mod import;
 pub mod outline;
 mod project;
 pub mod raster;
@@ -20,9 +21,10 @@ pub mod storage;
 pub mod theme;
 
 pub use export::{ExportJob, ExportReport};
+pub use import::ImportSummary;
 pub use norad;
 pub use outline::PointId;
-pub use project::{FontMetrics, FontProject};
+pub use project::{FontMetadata, FontMetrics, FontProject};
 pub use storage::{RecoveryReport, SaveInterruption, pending_recovery, recover};
 
 pub const EPS: f64 = 1e-9;
