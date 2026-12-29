@@ -164,9 +164,9 @@ Compare the digest against `FontStrike-windows-x64.zip.sha256` or `SHA256SUMS.tx
 
 | Platform (CI runner) | Status | Tests (`cargo test --locked --features desktop`) | Notes |
 | --- | --- | --- | --- |
-| Windows x86-64 (`windows-latest`) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Release ZIP (`FontStrike.exe`, `fontstrike-cli.exe`); hosted runner lacks OpenGL 2.0 for `--capture` |
-| Linux x86-64 (`ubuntu-latest`, X11/Xvfb) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Dark/Light frames captured under `xvfb-run`; exports checked with `fontTools`, `ttx`, and OTS |
-| macOS arm64 (`macos-latest`) | **Supported** (CI-built & tested) | 61 passed, 0 failed (14 suites) | Dark/Light frames captured; Cmd shortcuts active |
+| Windows x86-64 (`windows-latest`) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Release ZIP (`FontStrike.exe`, `fontstrike-cli.exe`); hosted runner lacks OpenGL 2.0 for `--capture` |
+| Linux x86-64 (`ubuntu-latest`, X11/Xvfb) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Dark/Light frames captured under `xvfb-run`; exports checked with `fontTools`, `ttx`, and OTS |
+| macOS arm64 (`macos-latest`) | **Supported** (CI-built & tested) | 66 passed, 0 failed (15 suites) | Dark/Light frames captured; Cmd shortcuts active |
 
 </details>
 

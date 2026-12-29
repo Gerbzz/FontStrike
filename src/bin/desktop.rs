@@ -3216,32 +3216,30 @@ impl App {
                 }
             }
 
-            // LSB / Width / RSB numeric readouts neatly positioned above HUD
-            let label_y = (desc_y - 12.0).min(hud_rect.min.y - 18.0);
+            // LSB / RSB / Width numeric readouts with guaranteed clearance from guides & each other
+            let label_y = (desc_y - 14.0).min(hud_rect.min.y - 22.0);
             if let Some(b) = bounds {
-                let bx0 = self.to_screen(Point::new(b.x0, 0.0)).x;
-                let bx1 = self.to_screen(Point::new(b.x1, 0.0)).x;
                 painter.text(
-                    pos2((x0 + bx0) * 0.5, label_y),
-                    Align2::CENTER_CENTER,
+                    pos2(x0 - 10.0, label_y),
+                    Align2::RIGHT_CENTER,
                     format!("L {:.0}", b.x0),
                     FontId::monospace(10.0),
                     c_muted(),
                 );
                 painter.text(
-                    pos2((xw + bx1) * 0.5, label_y),
-                    Align2::CENTER_CENTER,
+                    pos2(xw - 10.0, label_y),
+                    Align2::RIGHT_CENTER,
                     format!("R {:.0}", glyph.width - b.x1),
                     FontId::monospace(10.0),
                     c_muted(),
                 );
             }
             painter.text(
-                pos2(xw + 8.0, label_y),
+                pos2(xw + 12.0, label_y),
                 Align2::LEFT_CENTER,
                 format!("W {:.0}", glyph.width),
                 FontId::monospace(10.0),
-                c_amber().gamma_multiply(0.9),
+                c_amber().gamma_multiply(0.92),
             );
         }
 
@@ -4306,7 +4304,8 @@ impl App {
         );
 
         let em = (m.ascender - m.descender).max(1.0);
-        let scale = (height as f64 - 24.0) / em;
+        let top_band = 18.0_f64;
+        let scale = (height as f64 - top_band - 12.0).max(24.0) / em;
         let mut x = 16.0_f64;
         let mut path = BezPath::new();
         let mut boxes = Vec::new();
@@ -4326,7 +4325,7 @@ impl App {
                     0.0,
                     -scale,
                     x,
-                    14.0 + m.ascender * scale,
+                    top_band + m.ascender * scale,
                 ]));
                 path.extend(gp.elements().iter().copied());
             }
@@ -4391,13 +4390,16 @@ impl App {
             }
         }
         for (kx, k) in kerns {
-            painter.text(
-                pos2(rect.min.x + kx as f32, rect.min.y + 3.0),
-                Align2::CENTER_TOP,
-                format!("{k:+.0}"),
-                FontId::monospace(9.5),
-                mark_col,
-            );
+            let sx = rect.min.x + kx as f32;
+            if sx > rect.min.x + 14.0 && sx < rect.max.x - 14.0 {
+                painter.text(
+                    pos2(sx, rect.min.y + 5.0),
+                    Align2::CENTER_TOP,
+                    format!("{k:+.0}"),
+                    FontId::monospace(9.5),
+                    mark_col,
+                );
+            }
         }
         let response = response
             .on_hover_text("Live 4× supersampled kerned specimen. Click any glyph to jump to it.");

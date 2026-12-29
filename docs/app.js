@@ -60,7 +60,7 @@ window.STRIKE_SITE_DATA = {
       "color": "#9333EA",
       "useRealLogo": true,
       "preview": "assets/fontstrike-editor-a.png",
-      "plateCaption": "Dark-Studio workspace editing FontStrike Test Sans",
+      "plateCaption": "Obsidian Dark-Studio workspace editing Strike Sans Regular",
       "summary": "Native four-pane Rust desktop studio with glyph grid, Bezier canvas, inspector, and live kerned preview.",
       "headline": "A focused UFO workspace built in first-party Rust and egui.",
       "about": "fontstrike-desktop (packaged as FontStrike.exe on Windows) brings the glyph grid, optical outline canvas, metric guides, kerning inspector, and live sample strip into one compact native window with AccessKit screen-reader semantics.",
@@ -124,7 +124,7 @@ window.STRIKE_SITE_DATA = {
       "meta": "src/outline.rs · Cubic & Quadratic UFO Points",
       "color": "#C084FC",
       "preview": "assets/fontstrike-bezier-o.png",
-      "plateCaption": "Cubic Bezier handle manipulation on glyph o",
+      "plateCaption": "Cubic Bezier handle manipulation on glyph G",
       "summary": "Point-level cubic and quadratic contour operations, segment conversions, shape builders, and hit testing.",
       "headline": "Direct geometry operations on real UFO contours.",
       "about": "src/outline.rs classifies Line, Cubic, Quadratic, and QuadraticRun segments directly on UFO point lists. On-curve anchors carry their off-curve handles, deleting a point merges adjacent curves cleanly, and component bounds resolve accurately.",
@@ -316,10 +316,10 @@ window.STRIKE_SITE_DATA = {
       "meta": "src/theme.rs · Dark, Light & System Modes",
       "color": "#C084FC",
       "preview": "assets/fontstrike-light-a.png",
-      "plateCaption": "Warm Light studio palette with unit-tested WCAG AA contrast",
-      "summary": "Instant Dark-Studio, warm Light, and OS System theme switching with unit-tested WCAG AA palettes.",
+      "plateCaption": "Architectural Daylight Light-Studio palette with unit-tested WCAG AA contrast",
+      "summary": "Instant Obsidian Dark-Studio, Daylight Light-Studio, and OS System theme switching with unit-tested WCAG AA palettes.",
       "headline": "Engineered readability in both dark studio and daylight environments.",
-      "about": "View -> Theme applies Dark (default), Light, or System immediately and persists preferences per OS in settings.ini. Unit tests in src/theme.rs assert WCAG 2.x AA ratios across 16 text pairs (>= 4.5:1) and 6 canvas/UI pairs (>= 3.0:1) in both themes.",
+      "about": "View -> Theme applies Dark (default), Light, or System immediately and persists preferences per OS in settings.ini. Unit tests in src/theme.rs assert WCAG 2.x AA ratios across 20 text pairs (>= 4.5:1) and 6 canvas/UI pairs (>= 3.0:1) in both themes.",
       "features": [
         {
           "title": "Automated Contrast Proofs",
@@ -337,7 +337,7 @@ window.STRIKE_SITE_DATA = {
       "specs": {
         "Source": "src/theme.rs",
         "Modes": "Dark, Light, System",
-        "Contrast": "22 WCAG AA pairs",
+        "Contrast": "26 WCAG AA pairs",
         "Tests": "tests/theme.rs"
       }
     },
@@ -479,21 +479,21 @@ window.STRIKE_SITE_DATA = {
       "useRealLogo": true,
       "preview": "assets/fontstrike-light-a.png",
       "plateCaption": "Scriptable UFO creation, geometry edits, kerning, recovery, and TTF export",
-      "summary": "Scriptable companion CLI supporting new, demo, rect, width, kern, export, status, and recover commands.",
-      "headline": "Automate UFO scaffolding, inspection, recovery, and TTF builds from the terminal.",
-      "about": "Shipped alongside FontStrike.exe in every Windows release ZIP, fontstrike-cli.exe exposes the full core library for CI smoke tests, scripted font edits, UFO status audits, recovery, and verified TrueType compilation.",
+      "summary": "Scriptable companion CLI supporting new, demo, import, rect, width, kern, export, status, and recover commands.",
+      "headline": "Automate UFO scaffolding, TTF/OTF import, inspection, recovery, and TTF builds from the terminal.",
+      "about": "Shipped alongside FontStrike.exe in every Windows release ZIP, fontstrike-cli.exe exposes the full core library for CI smoke tests, binary TTF/OTF import, scripted font edits, UFO status audits, recovery, and verified TrueType compilation.",
       "features": [
         {
-          "title": "Eight Built-In Subcommands",
-          "text": "Run new, demo, rect, width, kern, export, status, and recover directly on UFO 2/3 folders without opening a window."
+          "title": "Nine Built-In Subcommands",
+          "text": "Run new, demo, import, rect, width, kern, export, status, and recover directly on UFO 2/3 and TTF/OTF fonts without opening a window."
         },
         {
           "title": "Release Pipeline Smoke-Tested",
           "text": "Every Windows release workflow executes demo -> status -> export with fontstrike-cli.exe and validates the resulting .ttf."
         },
         {
-          "title": "Synthetic Test Font Generator",
-          "text": "fontstrike demo TestSans.ufo creates the 8-glyph synthetic typeface used across FontStrike's test and validation suites."
+          "title": "Strike Sans Showcase Generator",
+          "text": "fontstrike demo StrikeSans.ufo creates the 76-glyph Latin showcase typeface with 24 kerning pairs used across FontStrike's test and validation suites."
         }
       ],
       "specs": {
@@ -532,7 +532,7 @@ window.STRIKE_SITE_DATA = {
         "Record": "docs/VALIDATION.md",
         "JS Checks": "fontkit + opentype.js",
         "Python Checks": "fontTools + OTS",
-        "CI Suites": "14 suites (61 tests)"
+        "CI Suites": "15 suites (66 tests)"
       }
     }
   ]
